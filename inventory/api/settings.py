@@ -13,9 +13,9 @@ from ninja import Router
 from core.auth import panel
 from core.schemas import MessageOut, message
 
-from . import services
-from .models import Category, Price, PriceGroup, Product, StockItem, Warehouse
-from .schemas import (
+from .. import services
+from ..models import Category, Price, PriceGroup, Product, StockItem, Warehouse
+from ..schemas import (
     CatalogIn,
     CatalogsOut,
     CategoriesOut,

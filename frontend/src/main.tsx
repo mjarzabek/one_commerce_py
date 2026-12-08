@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import { RouterProvider } from "react-router"
 
 import { ApiError } from "@/lib/api"
+import { configureInertia } from "@/lib/inertia"
 import { ME_KEY } from "@/lib/session"
 import { router } from "@/router"
 import "@/styles/app.css"
@@ -24,6 +25,8 @@ const queryClient: QueryClient = new QueryClient({
     },
   },
 })
+
+configureInertia({ navigate: (to, options) => router.navigate(to, options), queryClient })
 
 createRoot(document.getElementById("app")!).render(
   <StrictMode>

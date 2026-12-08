@@ -7,6 +7,12 @@ import Login from "@/pages/auth/login"
 import ChatIndex from "@/pages/chat"
 import ComingSoon from "@/pages/core/coming-soon"
 import Dashboard from "@/pages/core/dashboard"
+import InventoryBundles from "@/pages/core/inventory/bundles"
+import InventoryProductEdit from "@/pages/core/inventory/products/edit"
+import InventoryProducts from "@/pages/core/inventory/products"
+import InventoryProductNew from "@/pages/core/inventory/products/new"
+import InventoryVariantEdit from "@/pages/core/inventory/variants/edit"
+import InventoryVariantNew from "@/pages/core/inventory/variants/new"
 import InventorySettingsCatalogs from "@/pages/core/inventory/settings/catalogs"
 import InventorySettingsCategories from "@/pages/core/inventory/settings/categories"
 import InventorySettingsGeneral from "@/pages/core/inventory/settings/general"
@@ -19,12 +25,6 @@ import MultichannelIndex from "@/pages/multichannel"
 const ordersHome = (
   <RequireAccess section="orders">
     <ComingSoon title="Zamówienia" stage="orders" />
-  </RequireAccess>
-)
-
-const inventoryHome = (
-  <RequireAccess section="inventory">
-    <ComingSoon title="Produkty" stage="inventory" />
   </RequireAccess>
 )
 
@@ -78,8 +78,18 @@ export const router = createBrowserRouter([
                   { path: "*", element: <NotFound /> },
                 ],
               },
-              { index: true, element: inventoryHome },
-              { path: "*", element: inventoryHome },
+              {
+                element: <RequireAccess section="inventory" />,
+                children: [
+                  { index: true, element: <InventoryProducts /> },
+                  { path: "bundles", element: <InventoryBundles /> },
+                  { path: "products/new", element: <InventoryProductNew /> },
+                  { path: "products/:id/edit", element: <InventoryProductEdit /> },
+                  { path: "products/:id/variants/new", element: <InventoryVariantNew /> },
+                  { path: "variants/:id/edit", element: <InventoryVariantEdit /> },
+                  { path: "*", element: <NotFound /> },
+                ],
+              },
             ],
           },
 

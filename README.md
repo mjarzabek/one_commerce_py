@@ -41,6 +41,7 @@ Najważniejsze pliki:
 | `src/lib/actions.ts` | `useAction()` - akcja + toast + odświeżenie danych | `router.patch`, `useForm`, flash `notice`/`alert` |
 | `src/components/guards.tsx` | dostęp: logowanie, moduły, zakładki | `require_authentication`, `requires_module`, `requires_section` |
 | `src/components/link.tsx`, `head.tsx` | `Link href`, `Head title` | `@inertiajs/react` |
+| `src/lib/inertia.ts` | `router` i `useForm` o API Inertii (mutacje przez API, `redirect` po sukcesie) | `@inertiajs/react` |
 
 ## Testy i lint
 
@@ -59,5 +60,9 @@ uv run ruff check . && uv run ruff format .
 | `licensing/` | licencje modułów | `licensing.rb`, `ModuleLicense` |
 | `inventory/` | magazyny, katalogi, ceny, kategorie, produkty, stany | `inventory.rb`, `app/models/inventory/` |
 
-Konwencja API: `GET` zwraca dane ekranu, akcje zwracają `{"message": "…"}`.
+W `inventory/`: `services.py` (konfiguracja i ustawienia), `products.py` (zapis karty, warianty, ceny, zdjęcia),
+`stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (lista z filtrami),
+`money.py` (kwoty), `api/settings.py` i `api/products.py` (endpointy). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
+
+Konwencja API: `GET` zwraca dane ekranu, akcje zwracają `{"message": "…"}` (tworzące także `"id"`).
 Błąd pola to `422 {"errors": {...}}` (`FormError`), a niedozwolona akcja to `409 {"detail": "…"}` (`ActionError`).

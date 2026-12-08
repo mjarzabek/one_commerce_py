@@ -234,6 +234,8 @@ class Product(TimestampedModel):
 
     class Meta:
         db_table = "inventory_products"
+        # Kolejność wariantów (Rails: has_many :variants, -> { order(:position, :id) }). Listy sortują same.
+        ordering = ["position", "id"]
         indexes = [
             models.Index(fields=["account", "ean"], name="inventory_products_account_ean"),
             models.Index(fields=["catalog", "parent"], name="inventory_products_catalog_par"),
@@ -252,6 +254,82 @@ class Product(TimestampedModel):
 
     def __str__(self):
         return self.name
+
+    # --- Rodzina produktu (produkt główny + warianty) -------------------------------------------
+    # Metody korzystają z danych wczytanych przez prefetch_related("variants", "prices") - bez dodatkowych zapytań.
+
+    @property
+    def is_variant(self):
+        return self.parent_id is not None
+
+    @property
+    def has_variants(self):
+        return not self.is_variant and self.pk is not None and len(self.variants.all()) > 0
+
+    @property
+    def is_sellable(self):
+        """Produkt z własnymi cenami i stanami: prosty albo wariant."""
+        return self.is_variant or not self.has_variants
+
+    @property
+    def main_product(self):
+        return self.parent if self.is_variant else self
+
+    @property
+    def display_name(self):
+        return f"{self.parent.name} - {self.name}" if self.is_variant else self.name
+
+    def effective(self, field):
+        """Wartość pola z dziedziczeniem: własna wariantu albo (gdy pusta) produktu głównego."""
+        if field not in INHERITED:
+            raise ValueError(f"Pole nie jest dziedziczone: {field}")
+        value = getattr(self, field)
+        return getattr(self.parent, field) if value is None and self.is_variant else value
+
+    @property
+    def effective_tax_rate(self):
+        return self.effective("tax_rate")
+
+    def price_cents_in(self, price_group_id):
+        if self.pk is None:  # nowy produkt (formularz „Dodaj produkt”) nie ma jeszcze cen
+            return None
+        return next((p.amount_cents for p in self.prices.all() if p.price_group_id == price_group_id), None)
+
+    def inherited_parameters(self):
+        """Parametry produktu głównego, których wariant nie nadpisuje."""
+        if not self.is_variant:
+            return []
+        own = {p["name"].lower() for p in self.parameters}
+        return [p for p in self.parent.parameters if p["name"].lower() not in own]
+
+
+# Pola, które wariant dziedziczy z produktu głównego, dopóki nie ustawi własnej wartości.
+INHERITED = [
+    "tax_rate",
+    "manufacturer",
+    "category_id",
+    "description",
+    "description_extra_1",
+    "description_extra_2",
+    "description_extra_3",
+    "length_mm",
+    "width_mm",
+    "height_mm",
+    "weight_grams",
+]
+
+DESCRIPTIONS = ["description", "description_extra_1", "description_extra_2", "description_extra_3"]
+
+# Wymiary i waga w formularzu: cm i kg („12,5”, „0,35”); w bazie milimetry i gramy.
+DIMENSIONS = {
+    "length_cm": ("length_mm", 10),
+    "width_cm": ("width_mm", 10),
+    "height_cm": ("height_mm", 10),
+    "weight_kg": ("weight_grams", 1000),
+}
+
+TAX_RATES = [23, 8, 5, 0]
+DEFAULT_TAX_RATE = 23
 
 
 class Price(TimestampedModel):

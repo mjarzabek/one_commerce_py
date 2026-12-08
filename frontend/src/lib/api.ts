@@ -42,14 +42,16 @@ async function csrfToken() {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
-  if (body !== undefined) headers["Content-Type"] = "application/json"
+  // FormData (np. zdjęcia) - przeglądarka sama ustawia Content-Type z granicą multipart.
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json"
   if (UNSAFE.has(method)) headers["X-CSRFToken"] = await csrfToken()
 
   const response = await fetch(`${BASE}${path}`, {
     method,
     headers,
     credentials: "same-origin",
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
 
   if (response.status === 204) return undefined as T

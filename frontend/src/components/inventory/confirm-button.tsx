@@ -17,6 +17,8 @@ type ConfirmProps = {
   // Żądanie do wysłania po potwierdzeniu albo własna akcja.
   method?: "post" | "delete"
   url?: string
+  // Ekran po sukcesie, np. lista po usunięciu produktu (Rails: `redirect_to` w kontrolerze).
+  redirectTo?: string
   onConfirm?: () => void
 }
 
@@ -32,6 +34,7 @@ export function ConfirmAction({
   destructive,
   method = "post",
   url,
+  redirectTo,
   onConfirm,
 }: ConfirmProps) {
   const [innerOpen, setInnerOpen] = useState(false)
@@ -45,7 +48,7 @@ export function ConfirmAction({
       setOpen(false)
       return
     }
-    void action.run(method, url!, undefined, { onFinish: () => setOpen(false) })
+    void action.run(method, url!, undefined, { redirect: redirectTo, onFinish: () => setOpen(false) })
   }
 
   return (

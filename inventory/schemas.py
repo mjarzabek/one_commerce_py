@@ -3,6 +3,7 @@
 from typing import Literal
 
 from ninja import Schema
+from pydantic import ConfigDict
 
 from core.schemas import OptionalId
 
@@ -137,3 +138,78 @@ class CategoryIn(Schema):
     name: str = ""
     catalog_id: OptionalId = None
     parent_id: OptionalId = None
+
+
+# --- Produkty i warianty ------------------------------------------------------------------------
+
+Text = str | int | float | None
+
+
+class ParameterIn(Schema):
+    name: str | None = ""
+    value: str | None = ""
+
+
+class CardIn(Schema):
+    """Pola karty produktu albo wariantu (Rails: CARD_PARAMS). Pola pominięte nie są zmieniane;
+    u wariantu null w polu dziedziczonym = wartość z produktu głównego."""
+
+    name: str | None = None
+    sku: str | None = None
+    ean: str | None = None
+    manufacturer: str | None = None
+    category_id: Text = None
+    description: str | None = None
+    description_extra_1: str | None = None
+    description_extra_2: str | None = None
+    description_extra_3: str | None = None
+    status: str | None = None
+    tax_rate: Text = None
+    length_cm: Text = None
+    width_cm: Text = None
+    height_cm: Text = None
+    weight_kg: Text = None
+    price_inputs: dict[str, Text] | None = None
+    parameters: list[ParameterIn] | None = None
+    catalog_id: int | None = None
+
+
+class ProductIn(Schema):
+    product: CardIn
+    stock: dict[str, Text] | None = None
+
+
+class VariantIn(Schema):
+    variant: CardIn
+    stock: dict[str, Text] | None = None
+
+
+class CreatedOut(Schema):
+    message: str
+    id: int
+
+
+class BulkIn(Schema):
+    """Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy jako pola extra)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    operation: str
+    new_status: str | None = None
+    ids: list[int] = []
+    all: bool = False
+    excluded_ids: list[int] = []
+
+
+class PriceIn(Schema):
+    price_group_id: int
+    price: Text = None
+
+
+class AvailableIn(Schema):
+    warehouse_id: int
+    available: Text = None
+
+
+class ImagePositionIn(Schema):
+    position: int

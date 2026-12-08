@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 
 import { api, ApiError, type FormErrors } from "@/lib/api"
@@ -8,6 +9,8 @@ import { ME_KEY } from "@/lib/session"
 type Method = "post" | "put" | "patch" | "delete"
 
 type Options = {
+  // Ekran po sukcesie (Rails: `redirect_to`) - przejście przed odświeżeniem danych.
+  redirect?: string
   onSuccess?: () => void
   onError?: (error: unknown) => void
   onFinish?: () => void
@@ -19,6 +22,7 @@ type Options = {
 //   - inny błąd (np. 409 „nie można usunąć…”): czerwony toast z komunikatem z serwera.
 export function useAction() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [processing, setProcessing] = useState(false)
   const [errors, setErrors] = useState<FormErrors>({})
 
@@ -28,7 +32,9 @@ export function useAction() {
     try {
       const result = method === "delete" ? await api.delete<{ message?: string }>(url) : await api[method]<{ message?: string }>(url, data)
       if (result?.message) toast.success(result.message)
-      await queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] })
+      const refresh = queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] })
+      if (options.redirect) navigate(options.redirect)
+      else await refresh
       options.onSuccess?.()
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) setErrors(error.errors)
