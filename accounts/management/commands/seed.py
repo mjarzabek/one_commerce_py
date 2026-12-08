@@ -5,7 +5,7 @@
   chat@example.com     - tylko Chat
   magazyn@example.com  - osoba w koncie ONE z ograniczonymi zakładkami
 Hasło dla wszystkich: password123
-Produkty demo (Sukienka Lena, Sweter Mira, Apaszka) w kontach ONE i Live. Zamówienia demo - z modułem orders.
+Produkty demo (Sukienka Lena, Sweter Mira, Apaszka) i 40 zamówień demo w kontach ONE i Live.
 """
 
 from django.core.management.base import BaseCommand
@@ -17,6 +17,8 @@ from inventory import products, stock
 from inventory import services as inventory
 from inventory.models import Product
 from licensing import services as licensing
+from orders import demo as orders_demo
+from orders import services as orders
 
 PASSWORD = "password123"
 
@@ -34,7 +36,7 @@ def demo_inventory(account):
     """Grupa cenowa „Allegro”, magazyn „Sklep stacjonarny” i trzy produkty ze stanem 8 + 3 sztuki."""
     inventory.ensure_setup(account)
     if Product.objects.filter(account=account).exists():
-        return
+        return products.find_products(account)
     catalog = inventory.default_catalog(account)
     retail = inventory.default_price_group(account)
     allegro = inventory.create_price_group(account, "Allegro", "PLN")
@@ -69,6 +71,7 @@ def demo_inventory(account):
     for product in Product.objects.filter(account=account).sellable():
         stock.receive(account, product.id, 8, reference="Stan początkowy")
         stock.receive(account, product.id, 3, warehouse_id=shop.id, reference="Stan początkowy")
+    return products.find_products(account)
 
 
 class Command(BaseCommand):
@@ -85,11 +88,25 @@ class Command(BaseCommand):
         chat = demo_account("chat@example.com", account_name="Sklep Chat", user_name="Marek Chat")
         licensing.grant(chat, "chat")
 
-        demo_inventory(one)
-        demo_inventory(live)
+        for account in (one, live):
+            orders_demo.demo_orders(account, demo_inventory(account), source="live")
 
+        # Osoba z ograniczonymi zakładkami i statusami zamówień („W realizacji”, „Wysłane”).
+        status_ids = list(
+            orders.statuses(one).filter(name__in=["W realizacji", "Wysłane"]).values_list("id", flat=True)
+        )
         if not User.objects.filter(email_address="magazyn@example.com").exists():
-            user = User.objects.create_user("magazyn@example.com", PASSWORD, name="Paweł Magazyn")
-            Membership.objects.create(account=one, user=user, allowed_sections=["orders", "inventory"])
+            accounts.add_member(
+                one,
+                name="Piotr Magazyn",
+                email_address="magazyn@example.com",
+                password=PASSWORD,
+                allowed_sections=["orders", "inventory"],
+                allowed_status_ids=status_ids,
+            )
+        else:
+            Membership.objects.filter(
+                account=one, user__email_address="magazyn@example.com", allowed_status_ids__isnull=True
+            ).update(allowed_status_ids=status_ids)
 
         self.stdout.write(self.style.SUCCESS(f"Gotowe. Hasło dla kont demo: {PASSWORD}"))

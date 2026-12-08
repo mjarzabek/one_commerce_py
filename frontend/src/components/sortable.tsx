@@ -28,6 +28,8 @@ export const sortableContextProps: Partial<DndContextProps> = {
   accessibility: {
     announcements,
     screenReaderInstructions: { draggable: "Naciśnij spację, aby podnieść element i zmienić kolejność strzałkami." },
+    // Ukryte teksty dla czytników ekranu poza tabelą - <div> w <tbody> to nieprawidłowy HTML.
+    container: typeof document === "undefined" ? undefined : document.body,
   },
 }
 

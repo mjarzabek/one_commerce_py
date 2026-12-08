@@ -5,7 +5,6 @@ import AppLayout from "@/layouts/app-layout"
 import AuthLayout from "@/layouts/auth-layout"
 import Login from "@/pages/auth/login"
 import ChatIndex from "@/pages/chat"
-import ComingSoon from "@/pages/core/coming-soon"
 import Dashboard from "@/pages/core/dashboard"
 import InventoryBundles from "@/pages/core/inventory/bundles"
 import InventoryProductEdit from "@/pages/core/inventory/products/edit"
@@ -19,14 +18,13 @@ import InventorySettingsGeneral from "@/pages/core/inventory/settings/general"
 import InventorySettingsPrices from "@/pages/core/inventory/settings/prices"
 import InventorySettingsWarehouses from "@/pages/core/inventory/settings/warehouses"
 import NotFound from "@/pages/core/not-found"
+import OrdersIndex from "@/pages/core/orders"
+import OrderShow from "@/pages/core/orders/show"
+import OrdersSettingsFields from "@/pages/core/orders/settings/fields"
+import OrdersSettingsStatuses from "@/pages/core/orders/settings/statuses"
+import SettingsUsers from "@/pages/core/settings/users"
 import LiveIndex from "@/pages/live"
 import MultichannelIndex from "@/pages/multichannel"
-
-const ordersHome = (
-  <RequireAccess section="orders">
-    <ComingSoon title="Zamówienia" stage="orders" />
-  </RequireAccess>
-)
 
 // Mapa ekranów (w Railsach: config/routes/*.rb + `render inertia: "…"` w kontrolerach).
 export const router = createBrowserRouter([
@@ -48,15 +46,23 @@ export const router = createBrowserRouter([
             element: <RequireAccess module="orders" />,
             children: [
               {
-                path: "settings/*",
-                element: (
-                  <RequireAccess section="orders_settings">
-                    <ComingSoon title="Ustawienia zamówień" stage="orders" />
-                  </RequireAccess>
-                ),
+                path: "settings",
+                element: <RequireAccess section="orders_settings" />,
+                children: [
+                  { index: true, element: <Navigate to="statuses" replace /> },
+                  { path: "statuses", element: <OrdersSettingsStatuses /> },
+                  { path: "fields", element: <OrdersSettingsFields /> },
+                  { path: "*", element: <NotFound /> },
+                ],
               },
-              { index: true, element: ordersHome },
-              { path: "*", element: ordersHome },
+              {
+                element: <RequireAccess section="orders" />,
+                children: [
+                  { index: true, element: <OrdersIndex /> },
+                  { path: ":id", element: <OrderShow /> },
+                  { path: "*", element: <NotFound /> },
+                ],
+              },
             ],
           },
 
@@ -98,7 +104,7 @@ export const router = createBrowserRouter([
             path: "settings/users",
             element: (
               <RequireAccess owner>
-                <ComingSoon title="Użytkownicy" stage="accounts - zarządzanie osobami" />
+                <SettingsUsers />
               </RequireAccess>
             ),
           },

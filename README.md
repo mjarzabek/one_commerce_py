@@ -59,10 +59,17 @@ uv run ruff check . && uv run ruff format .
 | `accounts/` | User, Account, Membership, ApiToken, logowanie | `accounts.rb`, `SessionsController` |
 | `licensing/` | licencje modułów | `licensing.rb`, `ModuleLicense` |
 | `inventory/` | magazyny, katalogi, ceny, kategorie, produkty, stany | `inventory.rb`, `app/models/inventory/` |
+| `customers/` | klienci i ich tożsamości w kanałach (bez ekranów) | `customers.rb`, `app/models/customers/` |
+| `orders/` | zamówienia, pozycje, statusy, pola dodatkowe, lista z filtrami | `orders.rb`, `app/models/orders/`, `app/policies/orders/` |
 
 W `inventory/`: `services.py` (konfiguracja i ustawienia), `products.py` (zapis karty, warianty, ceny, zdjęcia),
 `stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (lista z filtrami),
 `money.py` (kwoty), `api/settings.py` i `api/products.py` (endpointy). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
+
+W `orders/`: `services.py` (tworzenie zamówień, statusy, płatność, adresy, pozycje z rezerwacjami, ustawienia),
+`search.py` (lista), `api.py` (panel i ustawienia), `demo.py` (zamówienia do seeda). Osoba widzi tylko zamówienia
+w statusach z `Membership.allowed_status_ids` (`services.visible_orders`).
+Osoby konta (Ustawienia › Użytkownicy, tylko właściciel): `accounts/services.py` i `accounts/members_api.py`.
 
 Konwencja API: `GET` zwraca dane ekranu, akcje zwracają `{"message": "…"}` (tworzące także `"id"`).
 Błąd pola to `422 {"errors": {...}}` (`FormError`), a niedozwolona akcja to `409 {"detail": "…"}` (`ActionError`).

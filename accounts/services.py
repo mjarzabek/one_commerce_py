@@ -1,9 +1,13 @@
 """Operacje domeny accounts (Rails: app/models/accounts.rb)."""
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Account, ApiToken, Membership, User
+from core.errors import ActionError, FormError
+
+from .models import Account, ApiToken, Membership, User, UserManager
 
 
 def default_account_for(user):
@@ -33,3 +37,89 @@ def create_with_owner(*, account_name, user_name, email_address, password):
 
 def issue_api_token(*, account, name, scopes=()):
     return ApiToken.issue(account=account, name=name, scopes=scopes)
+
+
+# --- Osoby konta (Ustawienia › Użytkownicy) -----------------------------------------------------
+# Zarządza tylko właściciel. `allowed_*` = None - bez ograniczeń.
+
+
+def members(account):
+    """Osoby konta: właściciel na początku, dalej alfabetycznie."""
+    memberships = account.memberships.select_related("user")
+    return sorted(memberships, key=lambda m: (0 if m.is_owner else 1, m.user.name.lower()))
+
+
+def _member_errors(account, user, membership, *, password, password_required):
+    from orders.models import Status
+
+    errors = {}
+    if not (user.name or "").strip():
+        errors["name"] = ["Podaj imię i nazwisko"]
+    try:
+        validate_email(user.email_address)
+    except ValidationError:
+        errors["email_address"] = ["Nieprawidłowy adres e-mail"]
+    else:
+        if User.objects.filter(email_address=user.email_address).exclude(pk=user.pk).exists():
+            errors["email_address"] = ["Użytkownik z tym e-mailem już istnieje"]
+    if (password_required or password) and not 8 <= len(password or "") <= 72:
+        errors["password"] = ["Hasło musi mieć od 8 do 72 znaków"]
+    if membership.allowed_sections is not None:
+        unknown = [s for s in membership.allowed_sections if s not in Membership.SECTIONS]
+        if unknown:
+            errors["allowed_sections"] = ["Zawierają nieznaną zakładkę"]
+    if membership.allowed_status_ids is not None:
+        ids = {int(i) for i in membership.allowed_status_ids}
+        if len(Status.objects.filter(account=account, pk__in=ids)) != len(ids):
+            errors["allowed_status_ids"] = ["Zawierają nieznany status"]
+    return errors
+
+
+def add_member(account, *, name, email_address, password, allowed_sections=None, allowed_status_ids=None):
+    """Dodaje osobę (rola member) z hasłem startowym. Błędy: FormError."""
+    user = User(name=(name or "").strip(), email_address=UserManager.normalize_email_address(email_address))
+    membership = Membership(
+        account=account,
+        role=Membership.Role.MEMBER,
+        allowed_sections=allowed_sections,
+        allowed_status_ids=allowed_status_ids,
+    )
+    errors = _member_errors(account, user, membership, password=password, password_required=True)
+    if errors:
+        raise FormError(errors)
+    with transaction.atomic():
+        user.set_password(password)
+        user.save()
+        membership.user = user
+        membership.save()
+    return membership
+
+
+def update_member(membership, *, name, email_address, password=None, allowed_sections=None, allowed_status_ids=None):
+    """Dane i uprawnienia osoby. Puste hasło - bez zmiany; nowe hasło wylogowuje osobę ze wszystkich sesji
+    (Django unieważnia sesje po zmianie hasła). Uprawnień właściciela nie da się ograniczyć (model je czyści)."""
+    user = membership.user
+    user.name = (name or "").strip()
+    user.email_address = UserManager.normalize_email_address(email_address)
+    membership.allowed_sections = allowed_sections
+    membership.allowed_status_ids = allowed_status_ids
+    errors = _member_errors(membership.account, user, membership, password=password, password_required=False)
+    if errors:
+        raise FormError(errors)
+    with transaction.atomic():
+        if password:
+            user.set_password(password)
+        user.save()
+        membership.save()
+    return membership
+
+
+@transaction.atomic
+def remove_member(membership):
+    """Usuwa osobę z konta (nie właściciela). Użytkownik bez innych kont znika razem z sesjami."""
+    if membership.is_owner:
+        raise ActionError("Nie można usunąć właściciela konta.")
+    user = membership.user
+    membership.delete()
+    if not user.memberships.exists():
+        user.delete()

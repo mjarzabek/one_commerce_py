@@ -40,7 +40,7 @@ async function csrfToken() {
   return token ?? ""
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
   // FormData (np. zdjęcia) - przeglądarka sama ustawia Content-Type z granicą multipart.
   const isForm = body instanceof FormData
@@ -51,6 +51,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     method,
     headers,
     credentials: "same-origin",
+    signal,
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
 
@@ -68,7 +69,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>("GET", path),
+  get: <T>(path: string, options: { signal?: AbortSignal } = {}) => request<T>("GET", path, undefined, options.signal),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),

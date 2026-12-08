@@ -117,7 +117,7 @@ class Membership(TimestampedModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
     role = models.CharField(max_length=20, choices=Role, default=Role.MEMBER)
     allowed_sections = ArrayField(models.CharField(max_length=50), null=True, blank=True)
-    # TODO(orders): walidacja, że statusy należą do konta - gdy powstanie model orders.Status.
+    # Statusy zamówień konta (orders.Status) - sprawdzane w accounts.services przy zapisie osoby.
     allowed_status_ids = ArrayField(models.BigIntegerField(), null=True, blank=True)
 
     class Meta:

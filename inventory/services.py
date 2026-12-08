@@ -335,3 +335,10 @@ def categories_with_paths(account):
     all_categories = list(Category.objects.filter(account=account))
     index = {c.id: c for c in all_categories}
     return sorted(((c, c.path(index)) for c in all_categories), key=lambda pair: pair[1].lower())
+
+
+def warehouse_for_source(account, source):
+    """Magazyn, z którego schodzi towar zamówień ze źródła. Domyślnie pierwszy magazyn konta."""
+    ensure_setup(account)
+    setting = SourceSetting.objects.filter(account=account, source=source).first()
+    return (setting.warehouse_id if setting else None) or warehouses(account).first().id
