@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router"
+import { createBrowserRouter, Navigate } from "react-router"
 
 import { RequireAccess, RequireAuth } from "@/components/guards"
 import AppLayout from "@/layouts/app-layout"
@@ -7,6 +7,11 @@ import Login from "@/pages/auth/login"
 import ChatIndex from "@/pages/chat"
 import ComingSoon from "@/pages/core/coming-soon"
 import Dashboard from "@/pages/core/dashboard"
+import InventorySettingsCatalogs from "@/pages/core/inventory/settings/catalogs"
+import InventorySettingsCategories from "@/pages/core/inventory/settings/categories"
+import InventorySettingsGeneral from "@/pages/core/inventory/settings/general"
+import InventorySettingsPrices from "@/pages/core/inventory/settings/prices"
+import InventorySettingsWarehouses from "@/pages/core/inventory/settings/warehouses"
 import NotFound from "@/pages/core/not-found"
 import LiveIndex from "@/pages/live"
 import MultichannelIndex from "@/pages/multichannel"
@@ -61,12 +66,17 @@ export const router = createBrowserRouter([
             element: <RequireAccess module="orders" />,
             children: [
               {
-                path: "settings/*",
-                element: (
-                  <RequireAccess section="inventory_settings">
-                    <ComingSoon title="Ustawienia produktów" stage="inventory" />
-                  </RequireAccess>
-                ),
+                path: "settings",
+                element: <RequireAccess section="inventory_settings" />,
+                children: [
+                  { index: true, element: <Navigate to="general" replace /> },
+                  { path: "general", element: <InventorySettingsGeneral /> },
+                  { path: "catalogs", element: <InventorySettingsCatalogs /> },
+                  { path: "warehouses", element: <InventorySettingsWarehouses /> },
+                  { path: "prices", element: <InventorySettingsPrices /> },
+                  { path: "categories", element: <InventorySettingsCategories /> },
+                  { path: "*", element: <NotFound /> },
+                ],
               },
               { index: true, element: inventoryHome },
               { path: "*", element: inventoryHome },

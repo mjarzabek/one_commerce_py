@@ -37,6 +37,8 @@ Najważniejsze pliki:
 | `src/router.tsx` | mapa ekranów | `config/routes/*.rb` + `render inertia:` |
 | `src/lib/api.ts` | `api.get/post/...`, CSRF, błędy 422 | `router.post`, `useForm` |
 | `src/lib/session.ts` | `useShared()`, logowanie, wylogowanie | `usePage().props` (`inertia_share`) |
+| `src/lib/page-data.tsx` | `withPageData(path, Page)` - dane ekranu z API | propsy z `render inertia:` |
+| `src/lib/actions.ts` | `useAction()` - akcja + toast + odświeżenie danych | `router.patch`, `useForm`, flash `notice`/`alert` |
 | `src/components/guards.tsx` | dostęp: logowanie, moduły, zakładki | `require_authentication`, `requires_module`, `requires_section` |
 | `src/components/link.tsx`, `head.tsx` | `Link href`, `Head title` | `@inertiajs/react` |
 
@@ -55,3 +57,7 @@ uv run ruff check . && uv run ruff format .
 | `core/` | auth sesyjny, uprawnienia, format błędów, `TimestampedModel` | `concerns/`, `Current` |
 | `accounts/` | User, Account, Membership, ApiToken, logowanie | `accounts.rb`, `SessionsController` |
 | `licensing/` | licencje modułów | `licensing.rb`, `ModuleLicense` |
+| `inventory/` | magazyny, katalogi, ceny, kategorie, produkty, stany | `inventory.rb`, `app/models/inventory/` |
+
+Konwencja API: `GET` zwraca dane ekranu, akcje zwracają `{"message": "…"}`.
+Błąd pola to `422 {"errors": {...}}` (`FormError`), a niedozwolona akcja to `409 {"detail": "…"}` (`ActionError`).

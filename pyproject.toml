@@ -29,6 +29,8 @@ extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "DJ"]
+# __str__ nie jest potrzebny modelom łączącym i historii.
+ignore = ["DJ008"]
 
 [dependency-groups]
 dev = [
