@@ -1,6 +1,6 @@
 # One Commerce (Django Ninja)
 
-Port backendu `one_commerce` (Rails) na Django + Django Ninja. Frontend: React SPA (katalog `frontend/`, w przygotowaniu).
+Port backendu `one_commerce` (Rails) na Django + Django Ninja. Frontend: React SPA w katalogu `frontend/`.
 
 ## Start
 
@@ -16,6 +16,29 @@ uv run manage.py runserver
 
 - Dokumentacja API (Swagger): http://localhost:8000/api/docs
 - Panel admina: http://localhost:8000/admin/
+
+## Frontend (React)
+
+W drugim terminalu:
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 (logowanie: one@example.com / password123)
+npm run check      # sprawdzenie typów TypeScript
+```
+
+Vite przekazuje `/api` i `/admin` do Django na :8000, więc oba serwery muszą działać.
+
+Najważniejsze pliki:
+
+| Plik | Rola | Odpowiednik w Railsach (Inertia) |
+|---|---|---|
+| `src/router.tsx` | mapa ekranów | `config/routes/*.rb` + `render inertia:` |
+| `src/lib/api.ts` | `api.get/post/...`, CSRF, błędy 422 | `router.post`, `useForm` |
+| `src/lib/session.ts` | `useShared()`, logowanie, wylogowanie | `usePage().props` (`inertia_share`) |
+| `src/components/guards.tsx` | dostęp: logowanie, moduły, zakładki | `require_authentication`, `requires_module`, `requires_section` |
+| `src/components/link.tsx`, `head.tsx` | `Link href`, `Head title` | `@inertiajs/react` |
 
 ## Testy i lint
 
