@@ -1,0 +1,39 @@
+[project]
+name = "one-commerce-py"
+version = "0.1.0"
+description = "One Commerce - backend Django Ninja"
+readme = "README.md"
+authors = [
+    { name = "mjarzabek", email = "mateusz6246@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "django>=6.1.4",
+    "django-environ>=0.14.0",
+    "django-ninja>=1.8.0",
+    "psycopg[binary]>=3.3.10",
+]
+
+# To aplikacja Django, nie biblioteka - uv nie buduje z niej paczki.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py", "tests.py"]
+addopts = "--reuse-db"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
+
+[dependency-groups]
+dev = [
+    "factory-boy>=3.3.3",
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    "ruff>=0.17.6",
+]

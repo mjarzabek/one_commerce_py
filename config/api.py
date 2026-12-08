@@ -1,0 +1,16 @@
+"""Główne API panelu (dla frontendu React). Dokumentacja: /api/docs
+
+Każda domena ma własny Router (odpowiednik pliku config/routes/*.rb w Railsach) podpinany tutaj.
+Domyślnie wszystkie endpointy wymagają zalogowania (sesja + CSRF); publiczne oznaczamy `auth=None`.
+"""
+
+from ninja import NinjaAPI
+
+from accounts.api import router as auth_router
+from core.auth import panel_auth
+from core.errors import register_error_handlers
+
+api = NinjaAPI(title="One Commerce - panel", version="1", auth=panel_auth, urls_namespace="api")
+register_error_handlers(api)
+
+api.add_router("/auth", auth_router)
