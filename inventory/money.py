@@ -23,8 +23,10 @@ def format_money_input(cents):
 
 def format_price(cents, currency="PLN"):
     """„1 299.90 PLN” - zawsze z kodem waluty."""
-    if cents is None:
-        return None
+    return None if cents is None else _format(cents, currency)
+
+
+def _format(cents, currency):
     whole, fraction = divmod(abs(cents), 100)
     grouped = f"{whole:,}".replace(",", " ")
     sign = "-" if cents < 0 else ""
@@ -37,4 +39,4 @@ def price_range(cents_list, currency):
     if not values:
         return None
     ends = [values[0]] if values[0] == values[-1] else [values[0], values[-1]]
-    return " - ".join(format_price(c, currency) for c in ends)
+    return " - ".join(_format(c, currency) for c in ends)

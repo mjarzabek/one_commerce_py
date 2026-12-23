@@ -2,7 +2,7 @@
 
 from accounts.models import Membership, User
 from accounts.tests.factories import MembershipFactory
-from orders import services as orders
+from orders.models import Status
 
 URL = "/api/settings/users"
 
@@ -18,7 +18,7 @@ def test_owner_only(client, account):
 
 
 def test_add_update_remove_member(panel_client, account):
-    status = orders.statuses(account).first()
+    status = Status.objects.filter(account=account)[0]
     payload = {
         "name": "Piotr",
         "email_address": "Piotr@Example.com",

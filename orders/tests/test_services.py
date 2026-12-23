@@ -12,7 +12,6 @@ from orders.models import Order, Status, StatusGroup
 
 @pytest.fixture
 def kubek(account):
-    inventory.ensure_setup(account)
     group = inventory.default_price_group(account)
     product = products.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
     stock.receive(account, product.id, 5)
@@ -31,7 +30,6 @@ def create(account, kubek, quantity=2, **kwargs):
 
 
 def test_default_statuses(account):
-    services.ensure_setup(account)
     assert [s.name for s in Status.objects.filter(account=account)][:3] == ["Nowe", "Potwierdzone", "W realizacji"]
     assert Status.objects.get(account=account, default=True).name == "Nowe"
     assert StatusGroup.objects.filter(account=account).count() == 2

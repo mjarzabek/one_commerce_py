@@ -22,7 +22,6 @@ def make_product(account, catalog, **attrs):
 
 @pytest.fixture
 def setup(account):
-    services.ensure_setup(account)
     return {
         "catalog": Catalog.objects.get(account=account),
         "warehouse": Warehouse.objects.get(account=account),
@@ -50,7 +49,7 @@ def test_requires_section(client, account):
     assert client.get(f"{BASE}/general").status_code == 403
 
 
-def test_first_visit_creates_default_setup(panel_client, account):
+def test_new_account_has_default_setup(panel_client, account):
     data = panel_client.get(f"{BASE}/general").json()
 
     warehouse = Warehouse.objects.get(account=account)
@@ -76,7 +75,6 @@ def test_update_source(panel_client, account, setup):
 
 def test_cannot_use_other_accounts_records(panel_client, setup):
     foreign = AccountFactory()
-    services.ensure_setup(foreign)
     foreign_catalog = Catalog.objects.get(account=foreign)
     foreign_warehouse = Warehouse.objects.get(account=foreign)
 

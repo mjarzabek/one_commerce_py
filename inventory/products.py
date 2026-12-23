@@ -252,15 +252,15 @@ def set_price(product, price_group_id, amount_cents, *, user=None):
     before = price.amount_cents if price else None
     if amount_cents == before:
         return
-    if amount_cents is None:
-        price.delete()
-    elif price:
-        price.amount_cents = amount_cents
-        price.save(update_fields=["amount_cents", "updated_at"])
-    else:
+    if price is None:
         Price.objects.create(
             account_id=product.account_id, product=product, price_group_id=price_group_id, amount_cents=amount_cents
         )
+    elif amount_cents is None:
+        price.delete()
+    else:
+        price.amount_cents = amount_cents
+        price.save(update_fields=["amount_cents", "updated_at"])
     PriceChange.objects.create(
         account_id=product.account_id,
         product=product,

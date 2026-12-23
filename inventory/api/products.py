@@ -11,9 +11,9 @@ from django.shortcuts import get_object_or_404
 from ninja import File, Router
 from ninja.files import UploadedFile
 
-from core.auth import panel
 from core.errors import ActionError, FormError
 from core.schemas import MessageOut, message
+from panel.auth import panel
 
 from .. import products, services, stock
 from ..models import (
@@ -34,7 +34,7 @@ from ..schemas import AvailableIn, BulkIn, CreatedOut, ImagePositionIn, PriceIn,
 from ..search import ProductSearch
 
 router = Router(
-    auth=panel(orders_panel=True, section="inventory", setup=services.ensure_setup),
+    auth=panel(orders_panel=True, section="inventory"),
     tags=["inventory: produkty"],
 )
 

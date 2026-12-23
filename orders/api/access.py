@@ -2,11 +2,11 @@
 
 from django.shortcuts import get_object_or_404
 
-from core.auth import panel
+from panel.auth import panel
 
-from .. import selectors, services
+from .. import selectors
 
-orders_auth = panel(orders_panel=True, section="orders", setup=services.ensure_setup)
+orders_auth = panel(orders_panel=True, section="orders")
 
 
 def get_order(request, order_id):

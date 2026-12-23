@@ -4,7 +4,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from accounts.tests.factories import MembershipFactory
-from inventory import services, stock
+from inventory import stock
 from inventory.models import Catalog, Movement, PriceChange, PriceGroup, Product, StockItem, Warehouse
 from licensing import services as licensing
 
@@ -17,7 +17,6 @@ def send(client, method, url, data=None):
 
 @pytest.fixture
 def setup(account):
-    services.ensure_setup(account)
     return {
         "catalog": Catalog.objects.get(account=account),
         "warehouse": Warehouse.objects.get(account=account),

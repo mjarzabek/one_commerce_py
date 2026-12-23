@@ -3,8 +3,8 @@
 from django.shortcuts import get_object_or_404
 from ninja import Router
 
-from core.auth import panel
 from core.schemas import MessageOut, message
+from panel.auth import panel
 
 from .. import selectors, services
 from ..models import CustomField, Order, Status, StatusGroup
@@ -18,9 +18,7 @@ from ..schemas.settings import (
     StatusSettingsOut,
 )
 
-router = Router(
-    auth=panel(orders_panel=True, section="orders_settings", setup=services.ensure_setup), tags=["orders: ustawienia"]
-)
+router = Router(auth=panel(orders_panel=True, section="orders_settings"), tags=["orders: ustawienia"])
 
 
 # --- Ustawienia: statusy i grupy ----------------------------------------------------------------

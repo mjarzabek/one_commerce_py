@@ -2,7 +2,8 @@
 
 from ninja import Schema
 
-from .orders import CustomFieldOut, StatusColor, StatusTreeOut
+from ..models import StatusColor
+from .orders import CustomFieldOut, StatusTreeOut
 
 
 class StatusSettingsOut(Schema):

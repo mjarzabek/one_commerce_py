@@ -11,9 +11,8 @@ from pydantic_core import PydanticCustomError
 from core.money import MoneyIn, MoneyOut
 from inventory import stock
 
-from ..models import CustomField, Order, Status
+from ..models import FieldKind, Order, StatusColor
 
-StatusColor = Literal[tuple(Status.COLORS)]
 StockState = Literal["deducted", "returned", "reserved", "cancelled", "none"]
 
 
@@ -231,7 +230,7 @@ class NeighborsOut(Schema):
 class CustomFieldOut(Schema):
     id: int
     name: str
-    kind: Literal[tuple(CustomField.KINDS)]
+    kind: FieldKind
     options: list[str]
 
 
@@ -326,10 +325,11 @@ class ItemCreateIn(Schema):
 
 
 class ItemUpdateIn(Schema):
-    """Tylko zmieniane pola. Nazwę, SKU i VAT można zmienić w pozycji spoza katalogu."""
+    """Tylko zmieniane pola. Nazwę, SKU i VAT można zmienić w pozycji spoza katalogu.
+    Pole można pominąć, ale nie wysłać null - stąd typy bez `| None`."""
 
-    quantity: Quantity = None
-    unit_price: MoneyIn = None
-    name: str = None
+    quantity: Quantity = Field(None)  # pyright: ignore[reportAssignmentType]
+    unit_price: MoneyIn = Field(None)  # pyright: ignore[reportAssignmentType]
+    name: str = Field(None)  # pyright: ignore[reportAssignmentType]
     sku: str | None = None
-    tax_rate: float = Field(None, ge=0, le=100)
+    tax_rate: float = Field(None, ge=0, le=100)  # pyright: ignore[reportAssignmentType]

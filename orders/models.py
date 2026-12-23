@@ -1,10 +1,16 @@
 """Zamówienia (Rails: app/models/orders/*.rb). Logika - orders/services.py."""
 
+from typing import Literal, get_args
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
 from core.models import TimestampedModel
+
+# Typy używane też w schematach API.
+StatusColor = Literal["gray", "blue", "sky", "violet", "pink", "green", "amber", "orange", "red"]
+FieldKind = Literal["text", "number", "select", "date", "boolean"]
 
 
 class StatusGroup(TimestampedModel):
@@ -27,7 +33,7 @@ class Status(TimestampedModel):
     """Status zamówienia zdefiniowany przez konto. Sam status niczego nie zmienia w magazynie.
     Dokładnie jeden status konta jest domyślny - dostają go nowe zamówienia."""
 
-    COLORS = ["gray", "blue", "sky", "violet", "pink", "green", "amber", "orange", "red"]
+    COLORS: tuple[StatusColor, ...] = get_args(StatusColor)
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     status_group = models.ForeignKey(
@@ -54,7 +60,13 @@ class CustomField(TimestampedModel):
     """Pole dodatkowe zamówienia, np. „Priorytet” (lista), „Prezent” (tak/nie). Wartości są w
     `Order.custom_fields` pod kluczem id pola. Typu nie zmieniamy po utworzeniu."""
 
-    KINDS = {"text": "Tekst", "number": "Liczba", "select": "Lista", "date": "Data", "boolean": "Tak / nie"}
+    KINDS: dict[FieldKind, str] = {
+        "text": "Tekst",
+        "number": "Liczba",
+        "select": "Lista",
+        "date": "Data",
+        "boolean": "Tak / nie",
+    }
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     name = models.CharField(max_length=255)
@@ -209,7 +221,7 @@ class Item(TimestampedModel):
     name = models.CharField(max_length=255)
     quantity = models.IntegerField()
     unit_price_cents = models.IntegerField()
-    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=23)
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=23)  # pyright: ignore[reportArgumentType]
     total_cents = models.IntegerField()
 
     class Meta:

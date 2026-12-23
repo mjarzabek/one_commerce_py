@@ -19,7 +19,6 @@ def send(client, method, url, data=None):
 
 @pytest.fixture
 def order(account):
-    inventory.ensure_setup(account)
     group = inventory.default_price_group(account)
     product = products.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
     stock.receive(account, product.id, 5)
@@ -240,7 +239,6 @@ def test_member_sees_only_allowed_statuses(client, account, order):
 
 
 def test_settings(panel_client, account):
-    services.ensure_setup(account)
     url = f"{BASE}/settings"
     assert send(panel_client, "post", f"{url}/statuses", {"name": "Nowe"}).json()["errors"]["name"] == [
         "Ta nazwa jest już zajęta"

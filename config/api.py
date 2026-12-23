@@ -8,13 +8,13 @@ from ninja import NinjaAPI
 
 from accounts.api import router as auth_router
 from accounts.members_api import router as members_router
-from core.auth import panel_auth
 from core.errors import register_error_handlers
 from inventory.api import products_router as inventory_router
 from inventory.api import settings_router as inventory_settings_router
 from orders.api import items_router as order_items_router
 from orders.api import orders_router
 from orders.api import settings_router as orders_settings_router
+from panel.auth import panel_auth
 
 api = NinjaAPI(title="One Commerce - panel", version="1", auth=panel_auth, urls_namespace="api")
 register_error_handlers(api)
