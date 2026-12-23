@@ -7,11 +7,11 @@ from django.db.models import Count, F, Func, Prefetch, Q, Value
 from django.db.models.functions import Lower
 
 from inventory import products as inventory_products
-from inventory import services as inventory
 from inventory import stock
 
 from .models import CustomField, Order, Status, StatusChange, StatusGroup
 from .schemas.orders import OrderFilters, OrderListing, OrderPageQuery
+from .services.items import price_group_for, suggested_price
 
 SORT_COLUMNS = {
     "placed_at": F("placed_at"),
@@ -129,17 +129,14 @@ def order_details(membership):
 
 def item_products(order, text):
     """Produkty, które można dodać do zamówienia."""
-    group = inventory.price_groups(order.account).filter(
-        pk=order.price_group_id
-    ).first() or inventory.default_price_group(order.account)
-    found = inventory_products.search_sellable(order.account, text, price_group=group)
+    found = inventory_products.search_sellable(order.account, text, price_group=price_group_for(order))
     available = stock.available(order.account, [p.id for p in found], warehouse_id=order.warehouse_id)
     return [
         {
             "id": p.id,
             "name": p.name,
             "sku": p.sku,
-            "price_cents": p.price_cents,
+            "price_cents": suggested_price(order, p),
             "currency": order.currency,
             "available": available[p.id],
         }

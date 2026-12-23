@@ -12,6 +12,7 @@ Produkt i stan zapisują się w jednej transakcji - błąd w którymkolwiek nie 
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
@@ -351,13 +352,29 @@ def price_groups_of(account, catalog):
 
 # --- Zdjęcia ------------------------------------------------------------------------------------
 
-IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 IMAGE_MAX_SIZE = 10 * 1024 * 1024
 IMAGE_LIMIT = 16
 
 
+def image_extension(upload):
+    """Rozszerzenie według zawartości pliku; None, gdy to nie zdjęcie. Nazwie i typowi z przeglądarki nie ufamy:
+    plik .html podany jako zdjęcie otworzyłby się jako strona w domenie panelu."""
+    upload.seek(0)
+    head = upload.read(12)
+    upload.seek(0)
+    if head.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if head.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
 def image_error(upload):
-    if upload.content_type not in IMAGE_TYPES:
+    if image_extension(upload) is None:
         return "musi być zdjęciem (JPG, PNG, WEBP lub GIF)"
     if upload.size > IMAGE_MAX_SIZE:
         return "jest za duży - maksymalnie 10 MB"
@@ -373,6 +390,7 @@ def add_images(product, uploads):
             errors.append(f"{upload.name}: {error}")
             continue
         position += 1
+        upload.name = f"{Path(upload.name).stem}.{image_extension(upload)}"
         ProductImage.objects.create(account_id=product.account_id, product=product, position=position, file=upload)
     return errors
 

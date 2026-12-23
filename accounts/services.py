@@ -75,6 +75,18 @@ def _member_errors(account, user, membership, *, password, password_required):
     return errors
 
 
+def _without_deleted_statuses(membership, status_ids):
+    """Pomija statusy, które osoba miała, a które od tego czasu usunięto - formularz odsyła je z powrotem,
+    choć nie da się ich już odznaczyć. Inne nieznane id zostają i kończą się błędem."""
+    from orders.models import Status
+
+    if status_ids is None:
+        return None
+    existing = set(Status.objects.filter(account=membership.account).values_list("id", flat=True))
+    deleted = set(membership.allowed_status_ids or []) - existing
+    return [i for i in status_ids if i not in deleted]
+
+
 def add_member(account, *, name, email_address, password, allowed_sections=None, allowed_status_ids=None):
     """Dodaje osobę (rola member) z hasłem startowym. Błędy: FormError."""
     user = User(name=(name or "").strip(), email_address=UserManager.normalize_email_address(email_address))
@@ -102,7 +114,7 @@ def update_member(membership, *, name, email_address, password=None, allowed_sec
     user.name = (name or "").strip()
     user.email_address = UserManager.normalize_email_address(email_address)
     membership.allowed_sections = allowed_sections
-    membership.allowed_status_ids = allowed_status_ids
+    membership.allowed_status_ids = _without_deleted_statuses(membership, allowed_status_ids)
     errors = _member_errors(membership.account, user, membership, password=password, password_required=False)
     if errors:
         raise FormError(errors)

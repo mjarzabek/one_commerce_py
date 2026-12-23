@@ -6,7 +6,7 @@ from core.errors import FormError
 from inventory import products, stock
 from inventory import services as inventory
 from inventory.models import SourceSetting, StockItem
-from orders import services
+from orders import selectors, services
 from orders.models import Order, Status, StatusGroup
 
 
@@ -146,3 +146,61 @@ def test_payment_and_shipping_use_fresh_totals(account, kubek):
 def test_new_custom_fields_get_consecutive_positions(account):
     fields = [services.create_custom_field(account, name=n, kind="text", options=[]) for n in "ABC"]
     assert [f.position for f in fields] == [0, 1, 2]
+
+
+def test_first_catalog_item_is_reserved(account, kubek):
+    custom = {"name": "Usługa", "quantity": 1, "unit_price_cents": 100}
+    order = services.create_from(account, source="manual", items=[custom])
+    services.add_item(order, {"product_id": kubek.id, "quantity": 2})
+    assert stock.available(account, [kubek.id])[kubek.id] == 3
+    # Po usunięciu jedynego produktu i dodaniu go ponownie - znowu rezerwacja.
+    services.remove_item(order, order.items.get(product=kubek).id)
+    assert stock.available(account, [kubek.id])[kubek.id] == 5
+    services.add_item(order, {"product_id": kubek.id, "quantity": 1})
+    assert stock.available(account, [kubek.id])[kubek.id] == 4
+    with pytest.raises(FormError) as error:
+        services.add_item(order, {"product_id": kubek.id, "quantity": 9})
+    assert "quantity" in error.value.errors
+    assert order.items.count() == 2
+
+
+def test_cancelled_or_unreserved_order_does_not_reserve(account, kubek):
+    order = create(account, kubek)
+    services.release_stock(order)
+    services.add_item(order, {"product_id": kubek.id, "quantity": 1})
+    assert stock.available(account, [kubek.id])[kubek.id] == 5
+
+    inventory.update_source_setting(account, "manual", enabled=False)
+    custom = {"name": "Usługa", "quantity": 1, "unit_price_cents": 100}
+    order = services.create_from(account, source="manual", items=[custom])
+    services.add_item(order, {"product_id": kubek.id, "quantity": 1})
+    assert stock.available(account, [kubek.id])[kubek.id] == 5
+
+
+def test_add_item_from_catalog_without_order_warehouse(account, kubek):
+    order = create(account, kubek)
+    group = inventory.default_price_group(account)
+    warehouse = inventory.create_warehouse(account, "Drugi")
+    catalog = inventory.save_catalog(
+        account, None, name="Drugi", warehouse_ids=[warehouse.id], price_group_ids=[group.id]
+    )
+    other = products.create_product(
+        account, {"name": "Lampa", "sku": "LAMPA", "prices": {group.id: 100}}, catalog=catalog
+    )
+    with pytest.raises(FormError) as error:
+        services.add_item(order, {"product_id": other.id, "quantity": 1})
+    assert "product_id" in error.value.errors
+
+
+def test_add_item_never_takes_price_in_other_currency(account, kubek):
+    euro = inventory.create_price_group(account, "Euro", "EUR")
+    custom = {"name": "Usługa", "quantity": 1, "unit_price_cents": 100}
+    order = services.create_from(account, source="manual", price_group=euro, items=[custom])
+    inventory.delete_price_group(euro)
+    order.refresh_from_db()
+    assert [hit["price_cents"] for hit in selectors.item_products(order, "KUBEK")] == [None]
+    with pytest.raises(FormError) as error:
+        services.add_item(order, {"product_id": kubek.id, "quantity": 1})
+    assert "unit_price" in error.value.errors
+    services.add_item(order, {"product_id": kubek.id, "quantity": 1, "unit_price_cents": 1200})
+    assert order.subtotal_cents == 1300

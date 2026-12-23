@@ -163,10 +163,13 @@ def test_duplicate(panel_client, setup):
     assert not StockItem.objects.filter(product=copy).exists()
 
 
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
 def test_images(panel_client, setup, settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
     product_id = create(panel_client, setup).json()["id"]
-    files = [SimpleUploadedFile(f"{n}.png", b"\x89PNG", content_type="image/png") for n in ("a", "b")]
+    files = [SimpleUploadedFile(f"{n}.png", PNG, content_type="image/png") for n in ("a", "b")]
     response = panel_client.post(f"{BASE}/products/{product_id}/images", {"images": files})
     assert response.status_code == 200, response.json()
     images = panel_client.get(f"{BASE}/products/{product_id}").json()["images"]
@@ -188,3 +191,14 @@ def test_new_product_and_variant_forms(panel_client, setup):
     product_id = create(panel_client, setup).json()["id"]
     data = panel_client.get(f"{BASE}/products/{product_id}/variants/new").json()
     assert data["variant"]["prices"] == {str(setup["group"].id): "49.90"}  # podpowiedź z ceny produktu
+
+
+def test_image_type_comes_from_content(panel_client, setup, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    product = Product.objects.get(pk=create(panel_client, setup).json()["id"])
+    url = f"{BASE}/products/{product.id}/images"
+    page = SimpleUploadedFile("x.html", b"<script>alert(1)</script>", content_type="image/png")
+    assert panel_client.post(url, {"images": [page]}).status_code == 409
+    disguised = SimpleUploadedFile("y.html", PNG + b"<script>", content_type="image/png")
+    assert panel_client.post(url, {"images": [disguised]}).status_code == 200
+    assert product.images.get().file.name.endswith("y.png")

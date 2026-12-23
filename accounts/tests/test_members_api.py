@@ -46,3 +46,18 @@ def test_add_update_remove_member(panel_client, account):
     assert send(panel_client, "delete", f"{URL}/{owner_id}").status_code == 409
     assert send(panel_client, "delete", f"{URL}/{membership.id}").status_code == 200
     assert not User.objects.filter(email_address="piotr@example.com").exists()
+
+
+def test_member_with_deleted_status_can_be_saved(panel_client, account):
+    kept, deleted = Status.objects.filter(account=account, default=False)[:2]
+    membership = MembershipFactory(account=account, allowed_status_ids=[kept.id, deleted.id])
+    payload = {
+        "name": "Piotr",
+        "email_address": "piotr@example.com",
+        "all_statuses": False,
+        "allowed_status_ids": [kept.id, deleted.id],
+    }
+    deleted.delete()
+    assert send(panel_client, "patch", f"{URL}/{membership.id}", payload).status_code == 200
+    membership.refresh_from_db()
+    assert membership.allowed_status_ids == [kept.id]

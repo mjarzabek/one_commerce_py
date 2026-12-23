@@ -1,5 +1,6 @@
 """Pozycje zamówienia. Każda zmiana przelicza wartość zamówienia, a rezerwacje idą za pozycjami, dopóki zamówienie
-ma aktywną rezerwację. Gdy towar już zszedł ze stanu, nie można zmieniać ilości ani produktów (ceny i nazwy - tak)."""
+ma aktywną rezerwację. Pierwszy produkt z katalogu dodany do zamówienia z włączonymi rezerwacjami też jest rezerwowany.
+Gdy towar już zszedł ze stanu, nie można zmieniać ilości ani produktów (ceny i nazwy - tak)."""
 
 from django.db import transaction
 
@@ -7,6 +8,7 @@ from core.errors import ActionError, FormError
 from inventory import products as inventory_products
 from inventory import services as inventory
 from inventory import stock
+from inventory.models import Warehouse
 
 from ..models import Item
 from .locking import lock
@@ -18,20 +20,30 @@ ITEM_ERRORS = {
 }
 
 
+def price_group_for(order):
+    """Grupa cenowa zamówienia, a gdy ją usunięto - domyślna grupa konta."""
+    groups = inventory.price_groups(order.account)
+    return groups.filter(pk=order.price_group_id).first() or inventory.default_price_group(order.account)
+
+
+def suggested_price(order, product):
+    """Cena produktu z grupy cenowej (grosze). None, gdy produkt jej nie ma albo jest w innej walucie niż zamówienie
+    - wtedy cenę trzeba podać ręcznie."""
+    return product.price_cents if product.currency == order.currency else None
+
+
 def add_item(order, attrs):
     """attrs: {"product_id", "quantity", "unit_price_cents" (opcjonalnie - cena z grupy cenowej zamówienia)}
     albo {"name", "sku", "quantity", "unit_price_cents", "tax_rate"} - pozycja spoza katalogu."""
 
     def change():
         if attrs.get("product_id"):
-            group = inventory.price_groups(order.account).filter(
-                pk=order.price_group_id
-            ).first() or inventory.default_price_group(order.account)
+            group = price_group_for(order)
             found = inventory_products.find_products(order.account, ids=[int(attrs["product_id"])], price_group=group)
             if not found:
                 raise FormError({"product_id": ["Wybierz produkt albo wariant z katalogu"]})
             product = found[0]
-            price = attrs["unit_price_cents"] if "unit_price_cents" in attrs else product.price_cents
+            price = attrs["unit_price_cents"] if "unit_price_cents" in attrs else suggested_price(order, product)
             if price is None:
                 raise FormError({"unit_price": [ITEM_ERRORS["unit_price"]]})
             item = Item(
@@ -97,16 +109,22 @@ def _change_items(order, *, touches_stock, change):
         state = stock.stock_state(order)
         if touches_stock and state in ("deducted", "returned"):
             raise FormError({"base": ["Towar zszedł już ze stanu - nie można zmienić ilości ani produktów"]})
+        # Zwolnionych rezerwacji (anulowanie) nie odtwarzamy - chyba że zamówienie nie miało już produktów z katalogu.
+        reserve = state == "reserved" or (
+            order.stock_reserved and not order.items.filter(product__isnull=False).exists()
+        )
         change()
         order.recalculate_totals()
         order.save(update_fields=["subtotal_cents", "total_cents"])
-        if touches_stock and state == "reserved":
+        if touches_stock and reserve:
             try:
                 _sync_reservations(order)
             except stock.InsufficientStock as error:
                 raise FormError(
                     {"quantity": [f"Za mało towaru w magazynie zamówienia (dostępne: {error.available})"]}
                 ) from error
+            except Warehouse.DoesNotExist as error:
+                raise FormError({"product_id": ["Katalog tego produktu nie korzysta z magazynu zamówienia"]}) from error
     return order
 
 
