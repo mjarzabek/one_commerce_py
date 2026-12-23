@@ -24,6 +24,8 @@ python_files = ["test_*.py", "tests.py"]
 addopts = "--reuse-db"
 
 [tool.pyright]
+# Zed używa basedpyright, który domyślnie wymaga adnotacji wszędzie - także na polach modeli Django.
+typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"
 exclude = [".venv", "frontend", "**/migrations", "**/__pycache__"]
