@@ -18,7 +18,7 @@ from inventory import services as inventory
 from inventory.models import Product
 from licensing import services as licensing
 from orders import demo as orders_demo
-from orders import services as orders
+from orders.models import Status
 
 PASSWORD = "password123"
 
@@ -34,7 +34,6 @@ def demo_account(email, *, account_name, user_name):
 
 def demo_inventory(account):
     """Grupa cenowa „Allegro”, magazyn „Sklep stacjonarny” i trzy produkty ze stanem 8 + 3 sztuki."""
-    inventory.ensure_setup(account)
     if Product.objects.filter(account=account).exists():
         return products.find_products(account)
     catalog = inventory.default_catalog(account)
@@ -93,7 +92,7 @@ class Command(BaseCommand):
 
         # Osoba z ograniczonymi zakładkami i statusami zamówień („W realizacji”, „Wysłane”).
         status_ids = list(
-            orders.statuses(one).filter(name__in=["W realizacji", "Wysłane"]).values_list("id", flat=True)
+            Status.objects.filter(account=one, name__in=["W realizacji", "Wysłane"]).values_list("id", flat=True)
         )
         if not User.objects.filter(email_address="magazyn@example.com").exists():
             accounts.add_member(

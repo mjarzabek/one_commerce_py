@@ -10,7 +10,7 @@ from django.utils import timezone
 from inventory import stock
 
 from . import services
-from .models import CustomField, Order
+from .models import CustomField, Order, Status
 
 BUYERS = [
     {
@@ -108,10 +108,9 @@ def demo_custom_fields(account):
 
 
 def demo_orders(account, products, *, source="live"):
-    services.ensure_setup(account)
     priority, gift, deadline = demo_custom_fields(account)
     rng = random.Random(account.id)
-    statuses = {s.name: s for s in services.statuses(account)}
+    statuses = {s.name: s for s in Status.objects.filter(account=account)}
     sellable = [p for p in products if p.price_cents]
     for index in range(40):
         placed_at = timezone.now() - timedelta(hours=sum(rng.randint(10, 20) for _ in range(40 - index)))

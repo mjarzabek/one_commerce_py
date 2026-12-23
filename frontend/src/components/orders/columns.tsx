@@ -2,24 +2,13 @@ import { Link } from "@/components/link"
 
 import { columnHelper } from "@/components/data-table/data-table"
 import { SortableHeader, SortMenuHeader, type SortOption } from "@/components/data-table/sortable-header"
+import { SOURCE_LABELS } from "@/components/orders/labels"
 import { PaymentBadge } from "@/components/orders/payment-badge"
 import { OrderStatusBadge } from "@/components/orders/status-badge"
-import type { Customer, OrderStatus, Payment } from "@/components/orders/types"
+import type { OrderRow } from "@/components/orders/types"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatMoney } from "@/lib/money"
 import { plural } from "@/lib/plural"
-
-export type OrderRow = {
-  id: number
-  number: string
-  placed_at: string
-  source: string
-  source_channel: string | null
-  customer: Customer
-  items: { count: number; first: string | null; more: number }
-  total: string
-  payment: Payment
-  status: OrderStatus
-}
 
 const col = columnHelper<OrderRow>()
 
@@ -41,9 +30,9 @@ const ORDER_SORTS: SortOption[] = [
   { field: "number", dir: "asc", label: "Numer rosnąco" },
 ]
 
-// Kolumny listy zamówień. Id kolumn z sortowaniem = pola sortowania w Orders::OrderSearch.
-// `listQuery` - parametry bieżącej listy doklejane do linku zamówienia (strzałki i powrót na karcie). Wywoływać w useMemo.
-export const orderColumns = (listQuery: string) =>
+// Kolumny listy zamówień. Id kolumn z sortowaniem = pola sortowania w API.
+// `search` - adres bieżącej listy („?q=…”) doklejany do linku zamówienia (strzałki i powrót na karcie). Wywoływać w useMemo.
+export const orderColumns = (search: string) =>
   col.columns([
     col.display({
       id: "order",
@@ -55,21 +44,21 @@ export const orderColumns = (listQuery: string) =>
       meta: { width: "w-52", skeleton: twoLineSkeleton },
       cell: ({ row }) => (
         <div className="flex min-w-0 flex-col">
-          <Link href={`/orders/${row.original.id}${listQuery ? `?${listQuery}` : ""}`} className="font-medium whitespace-nowrap hover:underline">
+          <Link href={`/orders/${row.original.id}${search}`} className="font-medium whitespace-nowrap hover:underline">
             {row.original.number}
           </Link>
           <span className="text-muted-foreground truncate text-xs tabular-nums">
-            {[formatPlaced(row.original.placed_at), row.original.source_channel ?? row.original.source].join(" · ")}
+            {[formatPlaced(row.original.placed_at), row.original.source_channel ?? SOURCE_LABELS[row.original.source]].join(" · ")}
           </span>
         </div>
       ),
     }),
-    col.accessor((row) => row.customer.name, {
+    col.accessor((row) => row.customer_name, {
       id: "customer",
       header: (context) => <SortableHeader context={context}>Klient</SortableHeader>,
       meta: { skeleton: twoLineSkeleton },
       cell: ({ row }) => {
-        const { name, email, phone } = row.original.customer
+        const { customer_name: name, customer_email: email, customer_phone: phone } = row.original
         return (
           <div className="flex min-w-0 flex-col">
             <span className="truncate">{name || "-"}</span>
@@ -83,7 +72,8 @@ export const orderColumns = (listQuery: string) =>
       header: "Produkty",
       meta: { skeleton: twoLineSkeleton },
       cell: ({ row }) => {
-        const { count, first, more } = row.original.items
+        const { items_quantity: count, items_count, first_item_name: first } = row.original
+        const more = Math.max(items_count - 1, 0)
         return (
           <div className="flex max-w-64 min-w-0 flex-col">
             <span className="truncate">{first}</span>
@@ -95,7 +85,7 @@ export const orderColumns = (listQuery: string) =>
         )
       },
     }),
-    col.accessor("total", {
+    col.accessor((row) => formatMoney(row.total, row.currency), {
       id: "total",
       header: (context) => <SortableHeader context={context}>Wartość</SortableHeader>,
       meta: {
@@ -108,7 +98,7 @@ export const orderColumns = (listQuery: string) =>
       id: "payment",
       header: "Płatność",
       meta: { width: "w-28" },
-      cell: ({ row }) => <PaymentBadge payment={row.original.payment} />,
+      cell: ({ row }) => <PaymentBadge payment={row.original} />,
     }),
     col.display({
       id: "status",

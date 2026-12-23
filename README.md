@@ -26,6 +26,7 @@ cd frontend
 npm install
 npm run dev        # http://localhost:5173 (logowanie: one@example.com / password123)
 npm run check      # sprawdzenie typów TypeScript
+npm run api:types  # typy z OpenAPI → src/lib/api-schema.d.ts (po każdej zmianie schematów w backendzie)
 ```
 
 Vite przekazuje `/api` i `/admin` do Django na :8000, więc oba serwery muszą działać.
@@ -55,7 +56,8 @@ uv run ruff check . && uv run ruff format .
 | Katalog | Zawartość | Odpowiednik w Railsach |
 |---|---|---|
 | `config/` | settings, urls, `api.py` (NinjaAPI) | `config/`, `routes.rb` |
-| `core/` | auth sesyjny, uprawnienia, format błędów, `TimestampedModel` | `concerns/`, `Current` |
+| `core/` | kwoty, nazwy, format błędów, `TimestampedModel`; nie importuje aplikacji | `concerns/` |
+| `panel/` | dostęp do panelu: auth sesyjny i uprawnienia | `Current`, `require_authentication` |
 | `accounts/` | User, Account, Membership, ApiToken, logowanie | `accounts.rb`, `SessionsController` |
 | `licensing/` | licencje modułów | `licensing.rb`, `ModuleLicense` |
 | `inventory/` | magazyny, katalogi, ceny, kategorie, produkty, stany | `inventory.rb`, `app/models/inventory/` |
@@ -63,13 +65,25 @@ uv run ruff check . && uv run ruff format .
 | `orders/` | zamówienia, pozycje, statusy, pola dodatkowe, lista z filtrami | `orders.rb`, `app/models/orders/`, `app/policies/orders/` |
 
 W `inventory/`: `services.py` (konfiguracja i ustawienia), `products.py` (zapis karty, warianty, ceny, zdjęcia),
-`stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (lista z filtrami),
-`money.py` (kwoty), `api/settings.py` i `api/products.py` (endpointy). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
+`stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (filtry i sortowanie listy),
+`selectors/` (odczyt: dane listy i kart), `schemas/` (wejście i wyjście), `money.py` (kwoty), `api/` (endpointy: produkty,
+warianty, zdjęcia, rezerwacje, ustawienia). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
 
-W `orders/`: `services.py` (tworzenie zamówień, statusy, płatność, adresy, pozycje z rezerwacjami, ustawienia),
-`search.py` (lista), `api.py` (panel i ustawienia), `demo.py` (zamówienia do seeda). Osoba widzi tylko zamówienia
-w statusach z `Membership.allowed_status_ids` (`services.visible_orders`).
+W `orders/` (wzorzec, do którego dojdą pozostałe aplikacje):
+
+- `api/` - endpointy, tylko HTTP: `orders.py` (lista i karta), `items.py` (pozycje), `settings.py` (ustawienia),
+- `schemas/` - schematy wejścia i wyjścia oraz parametry listy,
+- `selectors.py` - odczyt: widoczność (`visible_orders` - tylko statusy z `Membership.allowed_status_ids`), lista, karta,
+- `services/` - zapis, plik na temat: tworzenie zamówień, statusy, płatność i dostawa, adresy, pozycje, pola dodatkowe,
+- `demo.py` - zamówienia do seeda.
+
+Nowe konto dostaje domyślne statusy, magazyn, katalog i grupę cenową od razu przy utworzeniu (`signals.py` →
+`services.create_defaults`); kontom sprzed tej zmiany uzupełniają je migracje.
+
 Osoby konta (Ustawienia › Użytkownicy, tylko właściciel): `accounts/services.py` i `accounts/members_api.py`.
 
-Konwencja API: `GET` zwraca dane ekranu, akcje zwracają `{"message": "…"}` (tworzące także `"id"`).
+Konwencja API (lista i karta zamówienia): każdy endpoint ma `response=`, kwoty to tekst z kropką
+w obie strony (`"99.90"`, `core/money.py`; w bazie i serwisach - grosze). Na ekranie też kropka: `1 299.90 PLN`.
+Słowniki mają osobne endpointy, a akcje zwracają zmieniony zasób. Nazwy, komunikaty i adresy ekranów należą do frontendu.
+Starsza konwencja (`inventory`, `accounts`, ustawienia zamówień): `GET` zwraca dane ekranu, akcje `{"message": "…"}`.
 Błąd pola to `422 {"errors": {...}}` (`FormError`), a niedozwolona akcja to `409 {"detail": "…"}` (`ActionError`).

@@ -17,9 +17,9 @@ from ninja.errors import HttpError
 from ninja.throttling import AnonRateThrottle
 from ninja.utils import check_csrf
 
-from core.auth import load_tenant
 from core.errors import FormError
 from licensing import services as licensing
+from panel.auth import load_tenant
 
 from .models import UserManager
 from .schemas import CsrfOut, LoginIn, MeOut

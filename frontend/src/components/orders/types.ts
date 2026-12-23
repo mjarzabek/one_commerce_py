@@ -1,62 +1,42 @@
-export type StatusColor = "gray" | "blue" | "sky" | "violet" | "pink" | "green" | "amber" | "orange" | "red"
+import type { components, operations } from "@/lib/api-schema"
 
-export type OrderStatus = {
-  id: number
-  name: string
-  color: StatusColor
-  default?: boolean
-  status_group_id?: number | null
-  count?: number
-}
+// Typy z OpenAPI backendu (`npm run api:types`). Tu tylko nadajemy im krótsze nazwy.
+type Schemas = components["schemas"]
 
-export type StatusGroup = { id: number; name: string; statuses: OrderStatus[] }
+export type Order = Schemas["OrderDetailOut"]
+export type OrderRow = Schemas["OrderRowOut"]
+export type OrderPage = Schemas["OrderPageOut"]
+export type OrderItem = Schemas["ItemOut"]
+export type StatusChange = Schemas["StatusChangeOut"]
+export type StockState = NonNullable<Order["stock_state"]>
+export type Address = Schemas["AddressOut"]
+export type ProductHit = Schemas["ProductHitOut"]
+export type Neighbors = Schemas["NeighborsOut"]
+export type OrderFilters = Schemas["OrderFilters"]
+export type OrderPageQuery = NonNullable<operations["orders_api_orders_list_orders"]["parameters"]["query"]>
 
-// Grupy ze statusami (kolejność z ustawień) i statusy bez grupy.
-export type StatusTree = { groups: StatusGroup[]; ungrouped: OrderStatus[] }
+export type NotesInput = Schemas["NotesIn"]
+export type PaymentInput = Schemas["PaymentIn"]
+export type ShippingInput = Schemas["ShippingIn"]
+export type AddressInput = Schemas["AddressIn"]
+export type CustomerInput = Schemas["CustomerIn"]
+export type FieldsInput = Schemas["FieldsIn"]
+export type ItemCreateInput = Schemas["ItemCreateIn"]
+export type ItemUpdateInput = Schemas["ItemUpdateIn"]
+export type BulkStatusInput = Schemas["BulkStatusIn"]
 
-// Płatność: kwota wpłacona względem wartości zamówienia (sformatowane kwoty i wartości do pól formularza).
-// `cod` - za pobraniem i nic jeszcze nie wpłacono.
-export type Payment = {
-  status: "unpaid" | "partial" | "paid" | "overpaid"
-  method: string | null
-  cod: boolean
-  label: string
-  methodLabel: string | null
-  paid: string
-  total: string
-  remaining: string
-  overpaid: string
-  paidInput: string
-  totalInput: string
-}
+// Pola płatności - wspólne dla wiersza listy i karty.
+export type PaymentInfo = Pick<
+  OrderRow,
+  "payment_status" | "payment_method" | "cod_pending" | "paid" | "overpaid" | "total" | "currency"
+>
 
-export const PAYMENT_METHODS = [
-  { value: "transfer", label: "Przelew" },
-  { value: "online", label: "Płatność online" },
-  { value: "cod", label: "Za pobraniem" },
-  { value: "cash", label: "Gotówka" },
-]
+export type OrderStatus = Schemas["StatusNodeOut"]
+export type StatusColor = OrderStatus["color"]
+export type StatusGroup = Schemas["StatusGroupOut"]
+export type StatusTree = Schemas["StatusTreeOut"]
 
-export type Address = {
-  name?: string
-  company?: string
-  nip?: string
-  code?: string
-  street?: string
-  postal_code?: string
-  city?: string
-  country?: string
-  phone?: string
-}
-
-export type Customer = {
-  name: string | null
-  email: string | null
-  phone: string | null
-}
+export type CustomFieldDefinition = Schemas["CustomFieldOut"]
+export type CustomFieldKind = CustomFieldDefinition["kind"]
 
 export const ordersWord = ["zamówienie", "zamówienia", "zamówień"] as const
-
-export type CustomFieldKind = "text" | "number" | "select" | "date" | "boolean"
-
-export type CustomFieldDefinition = { id: number; name: string; kind: CustomFieldKind; options: string[] }

@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "check": "tsc -b",
+    "api:types": "cd .. && uv run manage.py export_openapi_schema --api config.api.api --output frontend/node_modules/.tmp/openapi.json && cd frontend && npx --yes -p typescript@5 -p openapi-typescript@7.13.0 openapi-typescript --default-non-nullable=false node_modules/.tmp/openapi.json -o src/lib/api-schema.d.ts",
     "preview": "vite preview"
   },
   "dependencies": {

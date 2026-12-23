@@ -2,7 +2,7 @@
 
 import pytest
 
-from inventory import services, stock
+from inventory import stock
 from inventory.models import Catalog, Movement, Product, Reservation, StockItem, Warehouse
 
 
@@ -18,7 +18,6 @@ class Order:
 
 @pytest.fixture
 def product(account):
-    services.ensure_setup(account)
     catalog = Catalog.objects.get(account=account)
     return Product.objects.create(account=account, catalog=catalog, name="Kubek", sku="KUBEK", tax_rate=23)
 

@@ -23,6 +23,19 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py", "tests.py"]
 addopts = "--reuse-db"
 
+[tool.pyright]
+# Zed używa basedpyright, który domyślnie wymaga adnotacji wszędzie - także na polach modeli Django.
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+exclude = [".venv", "frontend", "**/migrations", "**/__pycache__"]
+# Django dokłada część atrybutów dopiero w trakcie działania (id, product_id, order.items) - Pyright ich nie widzi.
+reportAttributeAccessIssue = false
+# `class Meta` modelu celowo nie dziedziczy po Meta z TimestampedModel.
+reportIncompatibleVariableOverride = false
+# factory_boy nie oznacza eksportów w `__init__`.
+reportPrivateImportUsage = false
+
 [tool.ruff]
 line-length = 120
 extend-exclude = ["*/migrations/*"]
@@ -34,6 +47,7 @@ ignore = ["DJ008"]
 
 [dependency-groups]
 dev = [
+    "django-types>=0.25.0",
     "factory-boy>=3.3.3",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",

@@ -1,12 +1,4 @@
-"""Uprawnienia w panelu (Rails: concerns/accounts/authorization.rb + Pundit, concerns/licensing/requires_module.rb).
-
-Użycie w endpointach Ninja:
-
-    @router.get("/statuses")
-    def list_statuses(request):
-        require_section(request, "orders_settings")
-        ...
-"""
+"""Uprawnienia w panelu: zakładki, właściciel, moduły. Zwykle przez `panel(...)` z panel/auth.py."""
 
 from ninja.errors import HttpError
 
@@ -15,7 +7,7 @@ from licensing import services as licensing
 
 
 def require_section(request, key):
-    """Rzuca 403, gdy osoba nie ma dostępu do zakładki (Rails: `requires_section :orders`)."""
+    """Rzuca 403, gdy osoba nie ma dostępu do zakładki."""
     if key not in Membership.SECTIONS:
         raise ValueError(f"Nieznana zakładka: {key}")
     membership = getattr(request, "membership", None)
@@ -30,7 +22,7 @@ def require_owner(request):
 
 
 def require_module(request, mod):
-    """Rzuca 402, gdy konto nie ma aktywnego modułu (Rails: `requires_module :live`)."""
+    """Rzuca 402, gdy konto nie ma aktywnego modułu."""
     if not licensing.is_enabled(request.account, mod):
         raise HttpError(402, f"Konto nie ma aktywnego modułu {mod}.")
 

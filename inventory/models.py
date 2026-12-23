@@ -277,7 +277,7 @@ class Product(TimestampedModel):
 
     @property
     def display_name(self):
-        return f"{self.parent.name} - {self.name}" if self.is_variant else self.name
+        return f"{self.parent.name} - {self.name}" if self.parent else self.name
 
     def effective(self, field):
         """Wartość pola z dziedziczeniem: własna wariantu albo (gdy pusta) produktu głównego."""
@@ -297,7 +297,7 @@ class Product(TimestampedModel):
 
     def inherited_parameters(self):
         """Parametry produktu głównego, których wariant nie nadpisuje."""
-        if not self.is_variant:
+        if self.parent is None:
             return []
         own = {p["name"].lower() for p in self.parameters}
         return [p for p in self.parent.parameters if p["name"].lower() not in own]

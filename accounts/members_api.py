@@ -4,9 +4,9 @@ Accounts::MembersController). Zarządza tylko właściciel; właściciela nie da
 from django.shortcuts import get_object_or_404
 from ninja import Router, Schema
 
-from core.auth import panel
 from core.schemas import MessageOut, message
-from orders.models import StatusGroup
+from orders import selectors as orders
+from panel.auth import panel
 
 from . import services
 from .models import Membership
@@ -48,29 +48,12 @@ def _member_json(request, membership):
     }
 
 
-def _status_tree(account):
-    """Wszystkie statusy konta w grupach - do wyboru dozwolonych statusów."""
-    from orders import services as orders
-
-    statuses = list(orders.statuses(account))
-
-    def as_json(status):
-        return {"id": status.id, "name": status.name, "color": status.color}
-
-    groups = []
-    for group in StatusGroup.objects.filter(account=account):
-        members = [s for s in statuses if s.status_group_id == group.id]
-        if members:
-            groups.append({"id": group.id, "name": group.name, "statuses": [as_json(s) for s in members]})
-    return {"groups": groups, "ungrouped": [as_json(s) for s in statuses if s.status_group_id is None]}
-
-
 @router.get("")
 def list_members(request):
     return {
         "members": [_member_json(request, m) for m in services.members(request.account)],
         "sections": [{"key": key, "label": label} for key, label in Membership.SECTIONS.items()],
-        "statusTree": _status_tree(request.account),
+        "statusTree": orders.full_status_tree(request.account),
     }
 
 

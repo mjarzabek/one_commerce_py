@@ -8,10 +8,11 @@ Błędy dla użytkownika:
   - ActionError("komunikat") - akcja niedozwolona (409), pokazywana jako czerwony toast.
 """
 
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Q
 
 from core.errors import ActionError, FormError
+from core.names import clean_name, save_unique
 
 from .models import (
     Catalog,
@@ -28,32 +29,19 @@ from .models import (
 
 RESERVATION_SOURCES = SourceSetting.SOURCES
 
-NAME_REQUIRED = "Podaj nazwę"
-NAME_TAKEN = "Ta nazwa jest już zajęta"
-
 
 # --- Konfiguracja konta -------------------------------------------------------------------------
 
 
-def ensure_setup(account):
-    """Magazyn główny, domyślny katalog i domyślna grupa cenowa. Idempotentne (Rails: ensure_setup!)."""
-    try:
-        with transaction.atomic():
-            if not PriceGroup.objects.filter(account=account, default=True).exists():
-                first = PriceGroup.objects.filter(account=account).first()
-                if first:
-                    make_default(first)
-                else:
-                    PriceGroup.objects.create(account=account, name="Detal", currency="PLN", default=True)
-            if not Warehouse.objects.filter(account=account).exists():
-                Warehouse.objects.create(account=account, name="Magazyn główny")
-            if not Catalog.objects.filter(account=account).exists():
-                catalog = Catalog.objects.create(account=account, name="Domyślny")
-                catalog.warehouses.set(Warehouse.objects.filter(account=account)[:1])
-                catalog.price_groups.set(PriceGroup.objects.filter(account=account, default=True))
-    except IntegrityError:
-        # Równoległe żądanie założyło to samo - wystarczy sprawdzić jeszcze raz.
-        ensure_setup(account)
+@transaction.atomic
+def create_defaults(account):
+    """Magazyn główny, domyślny katalog i domyślna grupa cenowa. Wołane raz, przy utworzeniu konta
+    (inventory/signals.py) - ostatniego katalogu, magazynu katalogu i domyślnej grupy nie da się potem usunąć."""
+    group = PriceGroup.objects.create(account=account, name="Detal", currency="PLN", default=True)
+    warehouse = Warehouse.objects.create(account=account, name="Magazyn główny")
+    catalog = Catalog.objects.create(account=account, name="Domyślny")
+    catalog.warehouses.add(warehouse)
+    catalog.price_groups.add(group)
 
 
 def catalogs(account):
@@ -61,8 +49,7 @@ def catalogs(account):
 
 
 def default_catalog(account):
-    ensure_setup(account)
-    return catalogs(account).first()
+    return catalogs(account)[0]
 
 
 def price_groups(account, catalog=None):
@@ -72,7 +59,6 @@ def price_groups(account, catalog=None):
 
 
 def default_price_group(account, catalog=None):
-    ensure_setup(account)
     if catalog is not None:
         group = price_groups(account, catalog).first()
         if group:
@@ -115,38 +101,19 @@ def update_source_setting(account, source, *, enabled=None, warehouse=None):
     return setting
 
 
-# --- Pomocnicze ---------------------------------------------------------------------------------
-
-
-def _clean_name(name):
-    name = " ".join((name or "").split())
-    if not name:
-        raise FormError({"name": [NAME_REQUIRED]})
-    return name
-
-
-def _save_unique(instance):
-    """Zapis z zamianą naruszenia unikalności nazwy (w bazie) na błąd pola."""
-    try:
-        with transaction.atomic():
-            instance.save()
-    except IntegrityError as error:
-        raise FormError({"name": [NAME_TAKEN]}) from error
-
-
 # --- Magazyny -----------------------------------------------------------------------------------
 
 
 def create_warehouse(account, name):
     last = Warehouse.objects.filter(account=account).order_by("-position").first()
-    warehouse = Warehouse(account=account, name=_clean_name(name), position=(last.position + 1) if last else 0)
-    _save_unique(warehouse)
+    warehouse = Warehouse(account=account, name=clean_name(name), position=(last.position + 1) if last else 0)
+    save_unique(warehouse)
     return warehouse
 
 
 def rename_warehouse(warehouse, name):
-    warehouse.name = _clean_name(name)
-    _save_unique(warehouse)
+    warehouse.name = clean_name(name)
+    save_unique(warehouse)
 
 
 def set_strict_control(warehouse, strict):
@@ -189,18 +156,18 @@ def _clean_currency(currency):
 def create_price_group(account, name, currency):
     group = PriceGroup(
         account=account,
-        name=_clean_name(name),
+        name=clean_name(name),
         currency=_clean_currency(currency),
         position=PriceGroup.objects.filter(account=account).count(),
     )
-    _save_unique(group)
+    save_unique(group)
     return group
 
 
 def update_price_group(group, name, currency):
-    group.name = _clean_name(name)
+    group.name = clean_name(name)
     group.currency = _clean_currency(currency)
-    _save_unique(group)
+    save_unique(group)
 
 
 @transaction.atomic
@@ -232,7 +199,7 @@ def save_catalog(account, catalog, *, name, warehouse_ids, price_group_ids):
 
     errors = {}
     try:
-        name = _clean_name(name)
+        name = clean_name(name)
     except FormError as error:
         errors |= error.errors
 
@@ -265,7 +232,7 @@ def save_catalog(account, catalog, *, name, warehouse_ids, price_group_ids):
     if catalog is None:
         catalog = Catalog(account=account, position=catalogs(account).count())
     catalog.name = name
-    _save_unique(catalog)
+    save_unique(catalog)
     catalog.warehouses.set(warehouse_ids)
     catalog.price_groups.set(price_group_ids)
     return catalog
@@ -289,7 +256,7 @@ def save_category(account, category, *, name, catalog, parent):
     """Tworzy (category=None) albo zapisuje kategorię. `catalog=None` - ogólna, `parent=None` - główna."""
     errors = {}
     try:
-        name = _clean_name(name)
+        name = clean_name(name)
     except FormError as error:
         errors |= error.errors
 
@@ -319,7 +286,7 @@ def save_category(account, category, *, name, catalog, parent):
         raise FormError(errors)
 
     category.name, category.catalog, category.parent = name, catalog, parent
-    _save_unique(category)
+    save_unique(category)
     return category
 
 
@@ -339,6 +306,5 @@ def categories_with_paths(account):
 
 def warehouse_for_source(account, source):
     """Magazyn, z którego schodzi towar zamówień ze źródła. Domyślnie pierwszy magazyn konta."""
-    ensure_setup(account)
     setting = SourceSetting.objects.filter(account=account, source=source).first()
-    return (setting.warehouse_id if setting else None) or warehouses(account).first().id
+    return (setting.warehouse_id if setting else None) or warehouses(account)[0].id

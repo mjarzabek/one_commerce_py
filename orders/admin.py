@@ -12,7 +12,7 @@ class StatusChangeInline(admin.TabularInline):
     model = StatusChange
     extra = 0
     readonly_fields = ["from_status", "to_status", "user", "note", "created_at"]
-    fields = readonly_fields
+    fields = readonly_fields  # pyright: ignore
 
 
 @admin.register(Order)

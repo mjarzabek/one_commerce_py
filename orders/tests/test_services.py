@@ -12,7 +12,6 @@ from orders.models import Order, Status, StatusGroup
 
 @pytest.fixture
 def kubek(account):
-    inventory.ensure_setup(account)
     group = inventory.default_price_group(account)
     product = products.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
     stock.receive(account, product.id, 5)
@@ -31,7 +30,6 @@ def create(account, kubek, quantity=2, **kwargs):
 
 
 def test_default_statuses(account):
-    services.ensure_setup(account)
     assert [s.name for s in Status.objects.filter(account=account)][:3] == ["Nowe", "Potwierdzone", "W realizacji"]
     assert Status.objects.get(account=account, default=True).name == "Nowe"
     assert StatusGroup.objects.filter(account=account).count() == 2
@@ -133,3 +131,18 @@ def test_delete_status_rules(account, kubek):
     services.make_default(Status.objects.get(account=account, name="Potwierdzone"))
     with pytest.raises(Exception, match="mają zamówienia"):
         services.delete_status(Status.objects.get(pk=order.status_id))
+
+
+def test_payment_and_shipping_use_fresh_totals(account, kubek):
+    """Zapis na nieaktualnym obiekcie (równoczesna edycja) liczy status płatności z bieżącej wartości."""
+    order = create(account, kubek)
+    stale = Order.objects.get(pk=order.pk)
+    services.update_shipping(order, method="DPD", price_cents=0)
+    services.update_payment(stale, paid_cents=9800, payment_method=None)
+    order.refresh_from_db()
+    assert (order.total_cents, order.payment_status) == (9800, "paid")
+
+
+def test_new_custom_fields_get_consecutive_positions(account):
+    fields = [services.create_custom_field(account, name=n, kind="text", options=[]) for n in "ABC"]
+    assert [f.position for f in fields] == [0, 1, 2]

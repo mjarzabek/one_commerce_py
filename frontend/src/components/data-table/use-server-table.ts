@@ -23,16 +23,19 @@ type Options<V extends BaseView> = {
   pagination: PaginationState | undefined
   filterSchema?: FilterSchema[]
   filters?: FilterValues
+  // Czy lista jest właśnie pobierana po zmianie adresu. Bez tego - stan z withPageData.
+  fetching?: boolean
 }
 
 // Stan listy trzymany w adresie i liczony przez serwer: wyszukiwanie (z opóźnieniem), filtry, sortowanie, paginacja,
 // zaznaczenie (także „wszystkie pasujące”) i `loading` - czekamy na odpowiedź po zmianie (tabela przygasa).
 // Sposób wyświetlania (np. sortowanie, liczbę na stronę) zapamiętuje serwer.
-export function useServerTable<V extends BaseView>({ url, view, pagination, filterSchema = [], filters = {} }: Options<V>) {
+export function useServerTable<V extends BaseView>({ url, view, pagination, filterSchema = [], filters = {}, fetching }: Options<V>) {
   const [query, setQuery] = useState(view.q ?? "")
   const selection = useSelection()
   // Czekamy na dane po zmianie adresu (filtry, strona) - tabela przygasa (z opóźnieniem, szybkie odpowiedzi nie migają).
-  const loading = useDelayedFlag(usePageFetching())
+  const pageFetching = usePageFetching()
+  const loading = useDelayedFlag(fetching ?? pageFetching)
 
   // Aktualne parametry listy - te same trafiają do akcji na „wszystkich pasujących”.
   const listParams = (): Params => ({ ...filters, ...view, q: query, per: pagination?.per ?? view.per })

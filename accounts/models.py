@@ -58,7 +58,7 @@ class User(AbstractUser):
     EMAIL_FIELD = "email_address"
     REQUIRED_FIELDS = ["name"]
 
-    objects = UserManager()
+    objects = UserManager()  # pyright: ignore[reportAssignmentType]
 
     class Meta:
         db_table = "users"
@@ -159,7 +159,8 @@ class Membership(TimestampedModel):
         return self.is_owner or self.allowed_status_ids is None
 
     def has_status(self, status_id):
-        return self.all_statuses or int(status_id) in self.allowed_status_ids
+        allowed = self.allowed_status_ids
+        return self.is_owner or allowed is None or int(status_id) in allowed
 
 
 _BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"

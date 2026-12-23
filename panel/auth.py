@@ -1,27 +1,23 @@
-"""Uwierzytelnianie i dostęp do panelu (Rails: concerns/accounts/authentication.rb, authorization.rb,
-licensing/requires_module.rb oraz model Current).
+"""Uwierzytelnianie i dostęp do panelu. Do obiektu `request` dokładamy:
 
-Zamiast globalnego `Current.account` w Django dokładamy atrybuty do obiektu `request`:
   request.user        - zalogowany użytkownik (ustawia Django z sesji)
   request.account     - konto (tenant), w którym pracuje użytkownik
   request.membership  - jego rola i uprawnienia w tym koncie
 
-Wymagania całego routera ustawiamy jednym parametrem - jak `before_action` w bazowym kontrolerze Rails:
+Wymagania całego routera ustawiamy jednym parametrem:
 
-    router = Router(auth=panel(orders_panel=True, section="inventory_settings", setup=ensure_setup))
+    router = Router(auth=panel(orders_panel=True, section="inventory_settings"))
 """
-
-from collections.abc import Callable
 
 from ninja.security import SessionAuth
 
 from accounts.models import Membership
 from accounts.services import default_account_for
-from core import permissions
+from panel import permissions
 
 
 def load_tenant(request):
-    """Odpowiednik `resume_session` - ustala konto i przynależność zalogowanego użytkownika."""
+    """Ustala konto i przynależność zalogowanego użytkownika."""
     request.account = default_account_for(request.user)
     request.membership = (
         Membership.objects.filter(account=request.account, user=request.user).first() if request.account else None
@@ -32,9 +28,8 @@ class PanelAuth(SessionAuth):
     """Sesja Django (ciasteczko `sessionid`) + kontrola CSRF dla metod modyfikujących + wymagania dostępu.
 
     - bez zalogowania: 401
-    - brak modułu / panelu zamówień: 402 (Rails: `requires_module`, `requires_orders_panel`)
-    - brak zakładki w uprawnieniach osoby albo nie-właściciel: 403 (Rails: `requires_section`)
-    - `setup(account)` - przygotowanie konta przed akcją (Rails: `before_action { Inventory.ensure_setup! }`)
+    - brak modułu / panelu zamówień: 402
+    - brak zakładki w uprawnieniach osoby albo nie-właściciel: 403
     """
 
     def __init__(
@@ -44,16 +39,9 @@ class PanelAuth(SessionAuth):
         module: str | None = None,
         orders_panel: bool = False,
         owner: bool = False,
-        setup: Callable | None = None,
     ):
         super().__init__()
-        self.section, self.module, self.orders_panel, self.owner, self.setup = (
-            section,
-            module,
-            orders_panel,
-            owner,
-            setup,
-        )
+        self.section, self.module, self.orders_panel, self.owner = section, module, orders_panel, owner
 
     def authenticate(self, request, key):
         user = super().authenticate(request, key)
@@ -69,8 +57,6 @@ class PanelAuth(SessionAuth):
             permissions.require_section(request, self.section)
         if self.owner:
             permissions.require_owner(request)
-        if self.setup and request.account is not None:
-            self.setup(request.account)
         return user
 
 

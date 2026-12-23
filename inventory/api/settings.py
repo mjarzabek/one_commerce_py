@@ -10,12 +10,12 @@ from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404
 from ninja import Router
 
-from core.auth import panel
 from core.schemas import MessageOut, message
+from panel.auth import panel
 
 from .. import services
 from ..models import Category, Price, PriceGroup, Product, StockItem, Warehouse
-from ..schemas import (
+from ..schemas.settings import (
     CatalogIn,
     CatalogsOut,
     CategoriesOut,
@@ -31,7 +31,7 @@ from ..schemas import (
 )
 
 router = Router(
-    auth=panel(orders_panel=True, section="inventory_settings", setup=services.ensure_setup),
+    auth=panel(orders_panel=True, section="inventory_settings"),
     tags=["inventory: ustawienia"],
 )
 
