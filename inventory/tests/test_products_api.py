@@ -90,14 +90,14 @@ def test_list_with_search_filters_and_metrics(panel_client, setup):
     create(panel_client, setup, name="Sukienka", sku="LENA", price_inputs={str(setup["group"].id): "199,00"})
     data = panel_client.get(f"{BASE}/products", {"sort": "price", "dir": "desc"}).json()
     assert [p["name"] for p in data["products"]] == ["Sukienka", "Kubek"]
-    assert data["products"][0]["price"] == "199,00 PLN"
+    assert data["products"][0]["price"] == "199.00 PLN"
     assert data["products"][0]["stock"] == 5
     assert data["pagination"] == {"page": 1, "pages": 1, "per": 50, "total": 2}
 
     assert [p["name"] for p in panel_client.get(f"{BASE}/products", {"q": "suk"}).json()["products"]] == ["Sukienka"]
     data = panel_client.get(f"{BASE}/products", {"price_max": "100"}).json()
     assert [p["name"] for p in data["products"]] == ["Kubek"]
-    assert data["filters"]["price_max"] == "100,00"
+    assert data["filters"]["price_max"] == "100.00"
     # Widok (sortowanie) zapamiętany w sesji.
     assert panel_client.get(f"{BASE}/products").json()["view"]["sort"] == "price"
 
@@ -188,4 +188,4 @@ def test_new_product_and_variant_forms(panel_client, setup):
     assert data["product"]["prices"] == {str(setup["group"].id): None}
     product_id = create(panel_client, setup).json()["id"]
     data = panel_client.get(f"{BASE}/products/{product_id}/variants/new").json()
-    assert data["variant"]["prices"] == {str(setup["group"].id): "49,90"}  # podpowiedź z ceny produktu
+    assert data["variant"]["prices"] == {str(setup["group"].id): "49.90"}  # podpowiedź z ceny produktu

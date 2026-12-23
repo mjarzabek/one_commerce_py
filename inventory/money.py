@@ -7,7 +7,7 @@ _MONEY = re.compile(r"\d+(\.\d{1,2})?")
 
 
 def parse_money(value):
-    """„199,99”, „199.99”, „1 299” → grosze; None dla nieprawidłowej kwoty."""
+    """„199.99”, „1 299” → grosze (wpisany przecinek też przyjmujemy); None dla nieprawidłowej kwoty."""
     normalized = re.sub(r"\s", "", str(value or "")).replace(",", ".")
     if not _MONEY.fullmatch(normalized):
         return None
@@ -15,24 +15,24 @@ def parse_money(value):
 
 
 def format_money_input(cents):
-    """Grosze → wartość pola formularza („199,90”); None bez kwoty."""
+    """Grosze → wartość pola formularza („199.90”); None bez kwoty."""
     if cents is None:
         return None
-    return f"{cents / 100:.2f}".replace(".", ",")
+    return f"{cents / 100:.2f}"
 
 
 def format_price(cents, currency="PLN"):
-    """„1 299,90 PLN” - zawsze z kodem waluty."""
+    """„1 299.90 PLN” - zawsze z kodem waluty."""
     if cents is None:
         return None
     whole, fraction = divmod(abs(cents), 100)
     grouped = f"{whole:,}".replace(",", " ")
     sign = "-" if cents < 0 else ""
-    return f"{sign}{grouped},{fraction:02d} {currency}"
+    return f"{sign}{grouped}.{fraction:02d} {currency}"
 
 
 def price_range(cents_list, currency):
-    """„99,00 PLN - 149,00 PLN” (najniższa i najwyższa) albo jedna cena; None bez cen."""
+    """„99.00 PLN - 149.00 PLN” (najniższa i najwyższa) albo jedna cena; None bez cen."""
     values = sorted({c for c in cents_list if c is not None})
     if not values:
         return None

@@ -9,7 +9,7 @@ export type FilterSchema = {
   unit?: string
 }
 
-// Wartości parametrów filtrów: { sku: "LENA", price_min: "99,90", … }.
+// Wartości parametrów filtrów: { sku: "LENA", price_min: "99.90", … }.
 export type FilterValues = Record<string, string>
 
 export const emptyFilterValues = (schema: FilterSchema[]): FilterValues =>

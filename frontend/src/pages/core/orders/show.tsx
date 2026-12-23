@@ -1,9 +1,8 @@
 import { Head } from "@/components/head"
-import { withPageData } from "@/lib/page-data"
 import { Link } from "@/components/link"
-import { useForm } from "@/lib/inertia"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useLocation, useParams } from "react-router";
 
 import { formatDate } from "@/components/inventory/types";
 import {
@@ -12,68 +11,35 @@ import {
     DocumentsSection,
     InfoSection,
     PanelSection,
-    type AddressKind,
 } from "@/components/orders/order-blocks";
 import {
     PaymentSection,
     ShippingSection,
     StatusSection,
     ValueSection,
-    type StockState,
 } from "@/components/orders/order-info";
-import { ItemsCard, type OrderItem } from "@/components/orders/items-card";
+import { ItemsCard } from "@/components/orders/items-card";
+import { SOURCE_LABELS } from "@/components/orders/labels";
+import { parseListParams } from "@/components/orders/list-params";
+import { useUpdateNotes } from "@/components/orders/mutations";
+import {
+    useCustomFields,
+    useOrder,
+    useOrderNeighbors,
+    useOrderStatuses,
+    useShippingMethods,
+} from "@/components/orders/queries";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import type {
-    Address,
-    Customer,
     CustomFieldDefinition,
-    OrderStatus,
-    Payment,
+    Order,
+    StatusChange,
     StatusTree,
 } from "@/components/orders/types";
 import { PageBar } from "@/components/page-bar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-
-type HistoryEntry = {
-    id: number;
-    created_at: string;
-    user: string | null;
-    note: string | null;
-    from: Pick<OrderStatus, "name" | "color"> | null;
-    to: Pick<OrderStatus, "name" | "color">;
-};
-
-type Order = {
-    id: number;
-    number: string;
-    placed_at: string;
-    status_since: string;
-    source: string;
-    source_channel: string | null;
-    external_id: string | null;
-    warehouse: string | null;
-    stock: StockState | null;
-    status: OrderStatus;
-    payment: Payment;
-    customer: Customer;
-    shipping_method: string | null;
-    addresses: Record<AddressKind, Address>;
-    wants_invoice: boolean;
-    custom_fields: Record<string, string | boolean>;
-    notes: string;
-    customer_message: string | null;
-    totals: {
-        subtotal: string;
-        shipping: string;
-        total: string;
-        quantity: number;
-        shippingInput: string;
-    };
-    items: OrderItem[];
-    history: HistoryEntry[];
-};
 
 type Navigation = {
     list: string;
@@ -88,6 +54,53 @@ type Props = {
     customFields: CustomFieldDefinition[];
     shippingMethods: string[];
 };
+
+// Adres karty niesie parametry listy, z której ją otwarto - stąd powrót i strzałki.
+export default function OrderPage() {
+    const id = Number(useParams().id);
+    const { search } = useLocation();
+    const order = useOrder(id);
+    const statuses = useOrderStatuses();
+    const customFields = useCustomFields();
+    const shippingMethods = useShippingMethods();
+    const neighbors = useOrderNeighbors(id, parseListParams(search).query).data;
+
+    if (
+        !order.data ||
+        !statuses.data ||
+        !customFields.data ||
+        !shippingMethods.data
+    ) {
+        const error =
+            order.error ??
+            statuses.error ??
+            customFields.error ??
+            shippingMethods.error;
+        return error ? (
+            <p className="text-destructive text-sm">
+                Nie udało się wczytać danych: {error.message}
+            </p>
+        ) : null;
+    }
+
+    const path = (orderId?: number | null) =>
+        orderId ? `/orders/${orderId}${search}` : null;
+    return (
+        // Przejście do innego zamówienia zaczyna z czystymi formularzami.
+        <OrderShow
+            key={id}
+            order={order.data}
+            statusTree={statuses.data}
+            customFields={customFields.data}
+            shippingMethods={shippingMethods.data}
+            navigation={{
+                list: `/orders${search}`,
+                previous: path(neighbors?.previous_id),
+                next: path(neighbors?.next_id),
+            }}
+        />
+    );
+}
 
 function OrderShow({
     order,
@@ -120,9 +133,10 @@ function OrderShow({
                         <ItemsCard
                             orderId={order.id}
                             items={order.items}
+                            currency={order.currency}
                             stockLocked={
-                                order.stock?.state === "deducted" ||
-                                order.stock?.state === "returned"
+                                order.stock_state === "deducted" ||
+                                order.stock_state === "returned"
                             }
                         />
                         {/* Dostawa, faktura i punkt odbioru obok siebie, gdy jest miejsce. */}
@@ -131,22 +145,22 @@ function OrderShow({
                                 <AddressCard
                                     orderId={order.id}
                                     kind="shipping"
-                                    address={order.addresses.shipping}
+                                    address={order.shipping_address}
                                 />
                                 <AddressCard
                                     orderId={order.id}
                                     kind="billing"
-                                    address={order.addresses.billing}
+                                    address={order.billing_address}
                                     wantsInvoice={order.wants_invoice}
                                 />
                                 <AddressCard
                                     orderId={order.id}
                                     kind="pickup"
-                                    address={order.addresses.pickup}
+                                    address={order.pickup_point}
                                 />
                             </div>
                         </div>
-                        <HistoryCard history={order.history} />
+                        <HistoryCard changes={order.status_changes} />
                     </div>
                 </div>
             </div>
@@ -158,9 +172,9 @@ function OrderTitle({ order }: { order: Order }) {
     return (
         <>
             {order.number}
-            {order.customer.name && (
+            {order.customer_name && (
                 <span className="text-muted-foreground ml-3 font-normal">
-                    {order.customer.name}
+                    {order.customer_name}
                 </span>
             )}
         </>
@@ -218,26 +232,18 @@ function OrderBar({
                 <StatusSection
                     orderId={order.id}
                     status={order.status}
-                    since={order.status_since}
+                    since={order.status_changed_at}
                     placedAt={order.placed_at}
-                    stock={order.stock}
-                    warehouse={order.warehouse}
+                    stock={order.stock_state}
+                    warehouse={order.warehouse?.name ?? null}
                     statusTree={statusTree}
                 />
-                <PaymentSection orderId={order.id} payment={order.payment} />
+                <PaymentSection order={order} />
                 <ShippingSection
-                    orderId={order.id}
-                    method={order.shipping_method}
-                    price={order.totals.shipping}
-                    priceInput={order.totals.shippingInput}
+                    order={order}
                     suggestions={shippingMethods}
                 />
-                <ValueSection
-                    subtotal={order.totals.subtotal}
-                    shipping={order.totals.shipping}
-                    total={order.totals.total}
-                    quantity={order.totals.quantity}
-                />
+                <ValueSection order={order} />
             </div>
         </Card>
     );
@@ -254,12 +260,10 @@ function OrderInfoPanel({
     return (
         <Card className="gap-0 divide-y py-0">
             <InfoSection
-                orderId={order.id}
-                customer={order.customer}
-                source={[order.source, order.source_channel]
+                order={order}
+                source={[SOURCE_LABELS[order.source], order.source_channel]
                     .filter(Boolean)
                     .join(" · ")}
-                externalId={order.external_id}
             />
             <DocumentsSection wantsInvoice={order.wants_invoice} />
             {order.customer_message && (
@@ -280,13 +284,16 @@ function OrderInfoPanel({
 }
 
 function NotesSection({ order }: { order: Order }) {
-    const form = useForm({ notes: order.notes });
+    const update = useUpdateNotes(order.id);
+    const saved = order.notes ?? "";
+    // null - bez niezapisanych zmian, pole pokazuje notatkę z serwera.
+    const [draft, setDraft] = useState<string | null>(null);
     const save = (event: React.FormEvent) => {
         event.preventDefault();
-        form.patch(`/orders/${order.id}`, {
-            preserveScroll: true,
-            onSuccess: () => form.setDefaults(),
-        });
+        update.mutate(
+            { notes: draft ?? "" },
+            { onSuccess: () => setDraft(null) },
+        );
     };
 
     return (
@@ -294,21 +301,21 @@ function NotesSection({ order }: { order: Order }) {
             <form onSubmit={save} className="flex flex-col gap-2">
                 <Textarea
                     id="order-notes"
-                    value={form.data.notes}
-                    onChange={(e) => form.setData("notes", e.target.value)}
+                    value={draft ?? saved}
+                    onChange={(e) => setDraft(e.target.value)}
                     rows={3}
                     placeholder="Widoczna tylko w panelu"
                 />
-                {form.isDirty && (
+                {draft !== null && draft !== saved && (
                     <div className="flex justify-end gap-2">
                         <Button
                             type="button"
                             variant="ghost"
-                            onClick={() => form.reset()}
+                            onClick={() => setDraft(null)}
                         >
                             Anuluj
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
+                        <Button type="submit" disabled={update.isPending}>
                             Zapisz
                         </Button>
                     </div>
@@ -319,11 +326,11 @@ function NotesSection({ order }: { order: Order }) {
 }
 
 // Historia statusów: od najnowszej zmiany, z autorem i notatką.
-function HistoryCard({ history }: { history: HistoryEntry[] }) {
+function HistoryCard({ changes }: { changes: StatusChange[] }) {
     // Wpisy bez zmiany statusu (np. z migracji „Opłacone” → status + płatność) pomijamy.
-    const visible = history.filter(
-        (entry) => entry.from?.name !== entry.to.name,
-    );
+    const visible = changes
+        .filter((entry) => entry.from_status?.name !== entry.to_status.name)
+        .reverse();
     return (
         <Card>
             <CardHeader>
@@ -348,22 +355,22 @@ function HistoryCard({ history }: { history: HistoryEntry[] }) {
                             />
                             <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
                                 <div className="flex flex-wrap items-center gap-x-2">
-                                    {entry.from ? (
+                                    {entry.from_status ? (
                                         <>
                                             <span className="text-muted-foreground">
                                                 Status
                                             </span>
                                             <OrderStatusBadge
-                                                name={entry.from.name}
-                                                color={entry.from.color}
+                                                name={entry.from_status.name}
+                                                color={entry.from_status.color}
                                                 className="text-muted-foreground"
                                             />
                                             <span className="text-muted-foreground">
                                                 →
                                             </span>
                                             <OrderStatusBadge
-                                                name={entry.to.name}
-                                                color={entry.to.color}
+                                                name={entry.to_status.name}
+                                                color={entry.to_status.color}
                                                 className="font-medium"
                                             />
                                         </>
@@ -371,15 +378,15 @@ function HistoryCard({ history }: { history: HistoryEntry[] }) {
                                         <>
                                             <span>Złożono zamówienie</span>
                                             <OrderStatusBadge
-                                                name={entry.to.name}
-                                                color={entry.to.color}
+                                                name={entry.to_status.name}
+                                                color={entry.to_status.color}
                                                 className="font-medium"
                                             />
                                         </>
                                     )}
                                 </div>
                                 <span className="text-muted-foreground text-xs whitespace-nowrap">
-                                    {[entry.user, formatDate(entry.created_at)]
+                                    {[entry.user_name, formatDate(entry.created_at)]
                                         .filter(Boolean)
                                         .join(" · ")}
                                 </span>
@@ -396,5 +403,3 @@ function HistoryCard({ history }: { history: HistoryEntry[] }) {
         </Card>
     );
 }
-
-export default withPageData<Props>((params, search) => `/orders/${params.id}${search}`, OrderShow, { remount: true })

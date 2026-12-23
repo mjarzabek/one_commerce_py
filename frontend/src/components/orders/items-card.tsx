@@ -1,11 +1,13 @@
 import { Link } from "@/components/link"
 import { api } from "@/lib/api"
-import { useForm } from "@/lib/inertia"
+import { useForm } from "@/lib/form"
 import { ImageIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { errorText, type FormErrors } from "@/components/inventory/types"
+import { useAddItem, useRemoveItem, useUpdateItem } from "@/components/orders/mutations"
+import type { OrderItem, ProductHit } from "@/components/orders/types"
 import { OptionSelect } from "@/components/option-select"
 import { RowActions } from "@/components/row-actions"
 import { Button } from "@/components/ui/button"
@@ -13,30 +15,31 @@ import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { formatMoney, INVALID_MONEY, parseMoney } from "@/lib/money"
+import { useShared } from "@/lib/session"
 import { cn } from "@/lib/utils"
-
-export type OrderItem = {
-  id: number
-  name: string
-  sku: string | null
-  quantity: number
-  tax_rate: number
-  unit_price: string
-  unitPriceInput: string
-  total: string
-  image: string | null
-  href: string | null
-  catalog: boolean
-}
-
-type ProductHit = { id: number; name: string; sku: string | null; tax_rate: number; price: string | null; priceInput: string | null; available: number }
 
 const TAX_OPTIONS = ["23", "8", "5", "0"].map((value) => ({ value, label: `${value}%` }))
 const LOCKED_HINT = "Towar zszedł już ze stanu - nie można zmienić ilości ani produktów"
 
+const productPath = ({ id, parent_id }: NonNullable<OrderItem["product"]>) =>
+  parent_id ? `/inventory/variants/${id}/edit` : `/inventory/products/${id}/edit`
+
 // Pozycje zamówienia z dodawaniem (z katalogu albo spoza), edycją i usuwaniem. `stockLocked` - towar zszedł już
 // ze stanu: produktów z katalogu nie można dodawać, usuwać ani zmieniać im ilości.
-export function ItemsCard({ orderId, items, stockLocked }: { orderId: number; items: OrderItem[]; stockLocked: boolean }) {
+export function ItemsCard({
+  orderId,
+  items,
+  currency,
+  stockLocked,
+}: {
+  orderId: number
+  items: OrderItem[]
+  currency: string
+  stockLocked: boolean
+}) {
+  const removeItem = useRemoveItem(orderId)
+  const inventoryAccess = useShared().permissions.sections.includes("inventory")
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<OrderItem | null>(null)
   const [removing, setRemoving] = useState<OrderItem | null>(null)
@@ -59,24 +62,24 @@ export function ItemsCard({ orderId, items, stockLocked }: { orderId: number; it
           <li key={item.id} className="flex items-center gap-4 py-4 pr-4 pl-6">
             <ItemThumb item={item} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              {item.href ? (
-                <Link href={item.href} className="truncate font-medium hover:underline">
+              {item.product && inventoryAccess ? (
+                <Link href={productPath(item.product)} className="truncate font-medium hover:underline">
                   {item.name}
                 </Link>
               ) : (
                 <span className="truncate font-medium">{item.name}</span>
               )}
               <span className="text-muted-foreground truncate text-xs">
-                {[item.sku, `VAT ${item.tax_rate}%`, !item.catalog && "spoza katalogu"].filter(Boolean).join(" · ")}
+                {[item.sku, `VAT ${item.tax_rate}%`, !item.product && "spoza katalogu"].filter(Boolean).join(" · ")}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums @xl:hidden">
-                {item.unit_price} × {item.quantity}
+                {formatMoney(item.unit_price, currency)} × {item.quantity}
               </span>
             </div>
             <span className="text-muted-foreground hidden text-sm whitespace-nowrap tabular-nums @xl:inline">
-              {item.unit_price} × {item.quantity}
+              {formatMoney(item.unit_price, currency)} × {item.quantity}
             </span>
-            <span className="text-right font-medium whitespace-nowrap tabular-nums @xl:w-28">{item.total}</span>
+            <span className="text-right font-medium whitespace-nowrap tabular-nums @xl:w-28">{formatMoney(item.total, currency)}</span>
             <RowActions
               label={`Akcje: ${item.name}`}
               actions={[
@@ -85,7 +88,7 @@ export function ItemsCard({ orderId, items, stockLocked }: { orderId: number; it
                   label: "Usuń",
                   icon: Trash2Icon,
                   destructive: true,
-                  disabled: items.length <= 1 || (stockLocked && item.catalog),
+                  disabled: items.length <= 1 || (stockLocked && !!item.product),
                   onSelect: () => setRemoving(item),
                 },
               ]}
@@ -101,7 +104,7 @@ export function ItemsCard({ orderId, items, stockLocked }: { orderId: number; it
         onOpenChange={(open) => !open && setRemoving(null)}
         title="Usunąć pozycję?"
         description={removing ? `„${removing.name}” zniknie z zamówienia, a wartość zamówienia się przeliczy.` : ""}
-        url={removing ? `/orders/${orderId}/items/${removing.id}` : ""}
+        onConfirm={() => removing && removeItem.mutate(removing.id)}
       />
     </Card>
   )
@@ -111,8 +114,8 @@ function ItemThumb({ item }: { item: OrderItem }) {
   const [failed, setFailed] = useState(false)
   return (
     <span className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-      {item.image && !failed ? (
-        <img src={item.image} alt="" loading="lazy" className="size-full object-cover" onError={() => setFailed(true)} />
+      {item.product?.image_url && !failed ? (
+        <img src={item.product.image_url} alt="" loading="lazy" className="size-full object-cover" onError={() => setFailed(true)} />
       ) : (
         <ImageIcon className="size-4" aria-hidden />
       )}
@@ -167,7 +170,7 @@ function ItemDialog({
   )
 }
 
-type ItemForm = { product_id: string; name: string; sku: string; quantity: string; unit_price: string; tax_rate: string }
+type ItemForm = { name: string; sku: string; quantity: string; unit_price: string; tax_rate: string }
 
 // Pola wspólne dla dodawania i edycji: ilość i cena (+ nazwa, SKU i VAT dla pozycji spoza katalogu).
 function ItemFields({
@@ -222,7 +225,7 @@ function ItemFields({
   )
 }
 
-const EMPTY_FORM: ItemForm = { product_id: "", name: "", sku: "", quantity: "1", unit_price: "", tax_rate: "23" }
+const EMPTY_FORM: ItemForm = { name: "", sku: "", quantity: "1", unit_price: "", tax_rate: "23" }
 
 // Dodawanie: produkt z katalogu (wyszukiwarka z ceną i stanem w magazynie zamówienia) albo pozycja spoza katalogu.
 function AddItemDialog({
@@ -238,13 +241,13 @@ function AddItemDialog({
 }) {
   const [custom, setCustom] = useState(stockLocked)
   const [product, setProduct] = useState<ProductHit | null>(null)
-  const form = useForm<ItemForm>(EMPTY_FORM)
-  const errors = form.errors as FormErrors
+  const addItem = useAddItem(orderId)
+  const form = useForm(EMPTY_FORM, addItem)
+  const { errors } = form
 
   useEffect(() => {
     if (!open) return
-    form.setData(EMPTY_FORM)
-    form.clearErrors()
+    form.start(EMPTY_FORM)
     setProduct(null)
     setCustom(stockLocked)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,16 +255,21 @@ function AddItemDialog({
 
   const choose = (hit: ProductHit) => {
     setProduct(hit)
-    form.setData({ ...form.data, product_id: String(hit.id), unit_price: hit.priceInput ?? "" })
+    form.setField("unit_price", hit.price ?? "")
   }
 
   const submit = () => {
-    form.transform((data) =>
-      custom
-        ? { name: data.name, sku: data.sku, quantity: data.quantity, unit_price: data.unit_price, tax_rate: data.tax_rate }
-        : { product_id: data.product_id, quantity: data.quantity, unit_price: data.unit_price },
+    const { data } = form
+    const unit_price = parseMoney(data.unit_price)
+    // Pusta cena produktu z katalogu = cena z grupy cenowej zamówienia.
+    const fromPriceGroup = !custom && data.unit_price.trim() === ""
+    if (unit_price === null && !fromPriceGroup) return form.setErrors({ unit_price: [INVALID_MONEY] })
+    form.setErrors({})
+    const common = { quantity: Number(data.quantity), unit_price }
+    addItem.mutate(
+      custom ? { ...common, name: data.name, sku: data.sku, tax_rate: Number(data.tax_rate) } : { ...common, product_id: product?.id },
+      { onSuccess: () => onOpenChange(false) },
     )
-    form.post(`/orders/${orderId}/items`, { preserveScroll: true, preserveState: "errors", onSuccess: () => onOpenChange(false) })
   }
 
   return (
@@ -317,10 +325,10 @@ function AddItemDialog({
       {(custom || product) && (
         <ItemFields
           data={form.data}
-          setData={(key, value) => form.setData(key, value)}
+          setData={(key, value) => form.setField(key, value)}
           errors={errors}
           custom={custom}
-          pricePlaceholder={product && !product.price ? "Produkt nie ma ceny" : undefined}
+          pricePlaceholder={product && product.price === null ? "Produkt nie ma ceny" : undefined}
         />
       )}
     </ItemDialog>
@@ -373,7 +381,7 @@ function ProductSearch({ orderId, onChoose }: { orderId: number; onChoose: (hit:
                 <span className="text-muted-foreground truncate text-xs">{hit.sku}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end">
-                <span className="text-sm tabular-nums">{hit.price ?? "—"}</span>
+                <span className="text-sm tabular-nums">{hit.price === null ? "—" : formatMoney(hit.price, hit.currency)}</span>
                 <span className={cn("text-xs tabular-nums", hit.available > 0 ? "text-muted-foreground" : "text-destructive")}>
                   {hit.available} szt.
                 </span>
@@ -387,30 +395,33 @@ function ProductSearch({ orderId, onChoose }: { orderId: number; onChoose: (hit:
 }
 
 function EditItemDialog({ orderId, item, stockLocked, onClose }: { orderId: number; item: OrderItem; stockLocked: boolean; onClose: () => void }) {
-  const form = useForm<ItemForm>({
-    product_id: "",
+  const updateItem = useUpdateItem(orderId, item.id)
+  const initial: ItemForm = {
     name: item.name,
     sku: item.sku ?? "",
     quantity: String(item.quantity),
-    unit_price: item.unitPriceInput,
+    unit_price: item.unit_price,
     tax_rate: String(item.tax_rate),
-  })
-  const errors = form.errors as FormErrors
+  }
+  const form = useForm(initial, updateItem)
+  const { errors } = form
 
   const submit = () => {
-    form.transform((data) =>
-      item.catalog
-        ? { quantity: data.quantity, unit_price: data.unit_price }
-        : { name: data.name, sku: data.sku, quantity: data.quantity, unit_price: data.unit_price, tax_rate: data.tax_rate },
-    )
-    form.patch(`/orders/${orderId}/items/${item.id}`, { preserveScroll: true, preserveState: "errors", onSuccess: onClose })
+    const { data } = form
+    const unit_price = parseMoney(data.unit_price)
+    if (unit_price === null) return form.setErrors({ unit_price: [INVALID_MONEY] })
+    form.setErrors({})
+    const common = { quantity: Number(data.quantity), unit_price }
+    updateItem.mutate(item.product ? common : { ...common, name: data.name, sku: data.sku, tax_rate: Number(data.tax_rate) }, {
+      onSuccess: onClose,
+    })
   }
 
   return (
     <ItemDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={item.catalog ? item.name : "Edytuj pozycję"}
+      title={item.product ? item.name : "Edytuj pozycję"}
       onSubmit={submit}
       processing={form.processing}
       baseError={errorText(errors, "base")}
@@ -418,10 +429,10 @@ function EditItemDialog({ orderId, item, stockLocked, onClose }: { orderId: numb
     >
       <ItemFields
         data={form.data}
-        setData={(key, value) => form.setData(key, value)}
+        setData={(key, value) => form.setField(key, value)}
         errors={errors}
-        custom={!item.catalog}
-        quantityLocked={stockLocked && item.catalog}
+        custom={!item.product}
+        quantityLocked={stockLocked && !!item.product}
       />
     </ItemDialog>
   )

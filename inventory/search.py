@@ -4,7 +4,7 @@ FILTERS opisują też pola formularza - frontend rysuje je i chipy ze `schema`. 
   text        - parametr `key`, „zawiera”
   select      - parametr `key`, wartość z `options`
   range       - parametry `key_min` / `key_max`, liczby całkowite
-  money_range - parametry `key_min` / `key_max`, kwoty („99,90”) w groszach
+  money_range - parametry `key_min` / `key_max`, kwoty („99.90”) w groszach
 
 Produkt wariantowy pasuje, gdy pasuje on albo którykolwiek wariant; stan i cena liczone są dla całej rodziny.
 """
@@ -121,7 +121,7 @@ class ProductSearch:
         return list(self.scope().values_list("id", flat=True))
 
     def param_values(self):
-        """Wartości filtrów do formularza: {"sku": "LENA", "price_min": "99,90", "price_max": "", …}."""
+        """Wartości filtrów do formularza: {"sku": "LENA", "price_min": "99.90", "price_max": "", …}."""
         result = {}
         for f in FILTERS:
             value = self.values.get(f.key)

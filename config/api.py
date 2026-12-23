@@ -12,6 +12,7 @@ from core.auth import panel_auth
 from core.errors import register_error_handlers
 from inventory.api import products_router as inventory_router
 from inventory.api import settings_router as inventory_settings_router
+from orders.api import items_router as order_items_router
 from orders.api import orders_router
 from orders.api import settings_router as orders_settings_router
 
@@ -23,4 +24,5 @@ api.add_router("/inventory/settings", inventory_settings_router)
 api.add_router("/inventory", inventory_router)
 api.add_router("/orders/settings", orders_settings_router)
 api.add_router("/orders", orders_router)
+api.add_router("/orders", order_items_router)
 api.add_router("/settings/users", members_router)

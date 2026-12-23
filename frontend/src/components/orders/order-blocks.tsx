@@ -1,11 +1,13 @@
-import { router, useForm } from "@/lib/inertia"
+import { Link } from "@/components/link"
+import { useForm } from "@/lib/form"
 import { CopyIcon, FileTextIcon, ReceiptIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
 import { errorText, type FormErrors } from "@/components/inventory/types"
 import { OptionSelect } from "@/components/option-select"
-import type { Address, CustomFieldDefinition, Customer } from "@/components/orders/types"
+import { useUpdateAddress, useUpdateCustomer, useUpdateFields } from "@/components/orders/mutations"
+import type { Address, CustomFieldDefinition, Order } from "@/components/orders/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,7 +20,7 @@ export type AddressKind = "shipping" | "billing" | "pickup"
 
 type FieldSpec = { key: string; label: string; type?: "text" | "email" | "tel"; mono?: boolean }
 
-// Pola adresów - te same klucze co Orders::ADDRESS_FIELDS.
+// Pola adresów - te same klucze co ADDRESS_FIELDS w orders/services.py.
 const ADDRESS_SPECS: Record<AddressKind, FieldSpec[]> = {
   shipping: [
     { key: "name", label: "Imię i nazwisko" },
@@ -235,15 +237,15 @@ export function AddressCard({
   const [editing, setEditing] = useState<string | false>(false)
   const specs = ADDRESS_SPECS[kind]
   const initial = Object.fromEntries(specs.map((spec) => [spec.key, address[spec.key as keyof Address] ?? ""]))
-  const form = useForm({ kind, address: initial, wants_invoice: !!wantsInvoice })
+  const update = useUpdateAddress(orderId)
+  const form = useForm({ address: initial, wants_invoice: !!wantsInvoice }, update)
   const empty = specs.every((spec) => !address[spec.key as keyof Address])
 
   const edit = (field?: string) => {
-    form.setData({ kind, address: initial, wants_invoice: !!wantsInvoice })
-    form.clearErrors()
+    form.start({ address: initial, wants_invoice: !!wantsInvoice })
     setEditing(field ?? specs[0].key)
   }
-  const submit = () => form.patch(`/orders/${orderId}/address`, { preserveScroll: true, preserveState: "errors", onSuccess: () => setEditing(false) })
+  const submit = () => update.mutate({ kind, ...form.data }, { onSuccess: () => setEditing(false) })
 
   return (
     <Card className="gap-4">
@@ -270,7 +272,7 @@ export function AddressCard({
             extra={
               kind === "billing" && (
                 <label className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={form.data.wants_invoice} onCheckedChange={(checked) => form.setData("wants_invoice", !!checked)} />
+                  <Checkbox checked={form.data.wants_invoice} onCheckedChange={(checked) => form.setField("wants_invoice", !!checked)} />
                   Klient chce fakturę
                 </label>
               )
@@ -280,8 +282,8 @@ export function AddressCard({
               prefix={`address-${kind}`}
               specs={specs}
               values={form.data.address}
-              setValue={(key, value) => form.setData("address", { ...form.data.address, [key]: value })}
-              errors={form.errors as FormErrors}
+              setValue={(key, value) => form.setField("address", { ...form.data.address, [key]: value })}
+              errors={form.errors}
               focus={editing}
             />
           </InlineForm>
@@ -303,24 +305,15 @@ const CUSTOMER_SPECS: FieldSpec[] = [
 ]
 
 // Informacje o zamówieniu: kontakt z klientem (z linkami, kopiowaniem i edycją) i skąd przyszło zamówienie.
-export function InfoSection({
-  orderId,
-  customer,
-  source,
-  externalId,
-}: {
-  orderId: number
-  customer: Customer
-  source: string
-  externalId: string | null
-}) {
+export function InfoSection({ order, source }: { order: Order; source: string }) {
+  const customer = { name: order.customer_name, email: order.customer_email, phone: order.customer_phone }
   const [editing, setEditing] = useState<string | false>(false)
   const initial = { name: customer.name ?? "", email: customer.email ?? "", phone: customer.phone ?? "" }
-  const form = useForm(initial)
+  const update = useUpdateCustomer(order.id)
+  const form = useForm(initial, update)
 
   const edit = (field?: string) => {
-    form.setData(initial)
-    form.clearErrors()
+    form.start(initial)
     setEditing(field ?? "name")
   }
 
@@ -340,7 +333,7 @@ export function InfoSection({
     <PanelSection title="Informacje">
       {editing ? (
         <InlineForm
-          onSubmit={() => form.patch(`/orders/${orderId}/customer`, { preserveScroll: true, preserveState: "errors", onSuccess: () => setEditing(false) })}
+          onSubmit={() => update.mutate(form.data, { onSuccess: () => setEditing(false) })}
           onCancel={() => setEditing(false)}
           processing={form.processing}
         >
@@ -348,8 +341,8 @@ export function InfoSection({
             prefix="customer"
             specs={CUSTOMER_SPECS}
             values={form.data}
-            setValue={(key, value) => form.setData(key as keyof typeof initial, value)}
-            errors={form.errors as FormErrors}
+            setValue={(key, value) => form.setField(key as keyof typeof initial, value)}
+            errors={form.errors}
             focus={editing}
           />
         </InlineForm>
@@ -366,7 +359,7 @@ export function InfoSection({
       <InfoRows
         rows={[
           { label: "Źródło", value: source },
-          { label: "Nr w sklepie", value: externalId },
+          { label: "Nr w sklepie", value: order.external_id },
         ]}
       />
     </PanelSection>
@@ -387,26 +380,26 @@ const fieldText = (field: CustomFieldDefinition, value: FieldValue | undefined) 
 export function CustomFieldsSection({ orderId, fields, values }: { orderId: number; fields: CustomFieldDefinition[]; values: Record<string, FieldValue> }) {
   const [editing, setEditing] = useState<string | false>(false)
   const initial = Object.fromEntries(fields.map((field) => [String(field.id), values[String(field.id)] ?? (field.kind === "boolean" ? false : "")]))
-  const form = useForm<{ values: Record<string, FieldValue> }>({ values: initial })
-  const errors = form.errors as FormErrors
-  const setValue = (id: number, value: FieldValue) => form.setData("values", { ...form.data.values, [String(id)]: value })
+  const update = useUpdateFields(orderId)
+  const form = useForm<{ values: Record<string, FieldValue> }>({ values: initial }, update)
+  const errors = form.errors
+  const setValue = (id: number, value: FieldValue) => form.setField("values", { ...form.data.values, [String(id)]: value })
 
   if (fields.length === 0) {
     return (
       <PanelSection title="Pola dodatkowe">
         <p className="text-muted-foreground text-sm">
           Brak pól.{" "}
-          <button type="button" className="text-foreground underline-offset-4 hover:underline" onClick={() => router.visit("/orders/settings/fields")}>
+          <Link href="/orders/settings/fields" className="text-foreground underline-offset-4 hover:underline">
             Dodaj w ustawieniach
-          </button>
+          </Link>
         </p>
       </PanelSection>
     )
   }
 
   const edit = (field?: string) => {
-    form.setData({ values: initial })
-    form.clearErrors()
+    form.start({ values: initial })
     setEditing(field ?? String(fields[0].id))
   }
 
@@ -414,7 +407,7 @@ export function CustomFieldsSection({ orderId, fields, values }: { orderId: numb
     <PanelSection title="Pola dodatkowe">
       {editing ? (
         <InlineForm
-          onSubmit={() => form.patch(`/orders/${orderId}/fields`, { preserveScroll: true, preserveState: "errors", onSuccess: () => setEditing(false) })}
+          onSubmit={() => update.mutate(form.data, { onSuccess: () => setEditing(false) })}
           onCancel={() => setEditing(false)}
           processing={form.processing}
         >

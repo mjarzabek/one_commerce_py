@@ -530,7 +530,7 @@ def _price_groups_json(account, catalog=None):
 
 
 def _price_inputs_json(account, product):
-    """Ceny do pól formularza: {"price_group_id": "199,90"} - wszystkie grupy konta."""
+    """Ceny do pól formularza: {"price_group_id": "199.90"} - wszystkie grupy konta."""
     return {str(g.id): format_money_input(product.price_cents_in(g.id)) for g in services.price_groups(account)}
 
 

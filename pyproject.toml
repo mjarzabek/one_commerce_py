@@ -34,6 +34,7 @@ ignore = ["DJ008"]
 
 [dependency-groups]
 dev = [
+    "django-types>=0.25.0",
     "factory-boy>=3.3.3",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",

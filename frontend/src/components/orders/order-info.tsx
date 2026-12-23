@@ -1,17 +1,20 @@
-import { router, useForm } from "@/lib/inertia"
+import { useForm } from "@/lib/form"
 import { ChevronDownIcon } from "lucide-react"
 import { useState } from "react"
 
-import { errorText, formatDate, type FormErrors } from "@/components/inventory/types"
+import { errorText, formatDate } from "@/components/inventory/types"
 import { OptionSelect } from "@/components/option-select"
+import { PAYMENT_METHOD_LABELS, STOCK_STATE_LABELS, toOptions } from "@/components/orders/labels"
+import { useChangeStatus, useUpdatePayment, useUpdateShipping } from "@/components/orders/mutations"
 import { InfoRows, InlineField, InlineForm, PanelSection } from "@/components/orders/order-blocks"
 import { PaidAmountBadge } from "@/components/orders/payment-badge"
 import { OrderStatusBadge } from "@/components/orders/status-badge"
 import { StatusMenuItems } from "@/components/orders/status-menu"
-import { PAYMENT_METHODS, type OrderStatus, type Payment, type StatusTree } from "@/components/orders/types"
+import type { Order, StatusTree, StockState } from "@/components/orders/types"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { formatMoney, INVALID_MONEY, parseMoney } from "@/lib/money"
 import { plural } from "@/lib/plural"
 import { cn } from "@/lib/utils"
 
@@ -29,9 +32,7 @@ const statusAge = (iso: string) => {
   return `od ${days} ${plural(days, ["dnia", "dni", "dni"])}`
 }
 
-export type StockState = { state: "deducted" | "returned" | "reserved" | "cancelled" | "none"; label: string }
-
-const STOCK_TONES: Record<StockState["state"], string> = {
+const STOCK_TONES: Record<StockState, string> = {
   reserved: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
   deducted: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
   returned: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
@@ -50,14 +51,14 @@ export function StatusSection({
   statusTree,
 }: {
   orderId: number
-  status: OrderStatus
+  status: Order["status"]
   since: string
   placedAt: string
   stock: StockState | null
   warehouse: string | null
   statusTree: StatusTree
 }) {
-  const changeStatus = (next: OrderStatus) => router.patch(`/orders/${orderId}/status`, { status_id: next.id }, { preserveScroll: true })
+  const changeStatus = useChangeStatus(orderId)
 
   return (
     <PanelSection title="Status">
@@ -72,7 +73,7 @@ export function StatusSection({
             }
           />
           <DropdownMenuContent align="start" className="min-w-52">
-            <StatusMenuItems tree={statusTree} current={status.id} onSelect={changeStatus} />
+            <StatusMenuItems tree={statusTree} current={status.id} onSelect={(next) => changeStatus.mutate(next)} />
           </DropdownMenuContent>
         </DropdownMenu>
         <span className="text-muted-foreground text-sm">{statusAge(since)}</span>
@@ -85,8 +86,8 @@ export function StatusSection({
                   label: "Towar",
                   value: (
                     <span className="-my-0.5 flex flex-wrap items-center gap-x-2">
-                      <span className={cn("inline-flex h-6 items-center rounded-md px-2 text-xs font-medium", STOCK_TONES[stock.state])}>
-                        {stock.label}
+                      <span className={cn("inline-flex h-6 items-center rounded-md px-2 text-xs font-medium", STOCK_TONES[stock])}>
+                        {STOCK_STATE_LABELS[stock]}
                       </span>
                       {warehouse && <span className="text-muted-foreground truncate">{warehouse}</span>}
                     </span>
@@ -103,14 +104,16 @@ export function StatusSection({
 }
 
 // Wartość zamówienia z rozbiciem na produkty i dostawę.
-export function ValueSection({ subtotal, shipping, total, quantity }: { subtotal: string; shipping: string; total: string; quantity: number }) {
+export function ValueSection({ order }: { order: Order }) {
+  const money = (amount: string) => formatMoney(amount, order.currency)
+  const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0)
   return (
     <PanelSection title="Wartość">
       <InfoRows
         rows={[
-          { label: `Produkty (${quantity} szt.)`, value: <span className="tabular-nums">{subtotal}</span> },
-          { label: "Dostawa", value: <span className="tabular-nums">{shipping}</span> },
-          { label: "Razem", value: <span className="font-semibold tabular-nums">{total}</span> },
+          { label: `Produkty (${quantity} szt.)`, value: <span className="tabular-nums">{money(order.subtotal)}</span> },
+          { label: "Dostawa", value: <span className="tabular-nums">{money(order.shipping_price)}</span> },
+          { label: "Razem", value: <span className="font-semibold tabular-nums">{money(order.total)}</span> },
         ]}
       />
     </PanelSection>
@@ -118,28 +121,33 @@ export function ValueSection({ subtotal, shipping, total, quantity }: { subtotal
 }
 
 const NO_METHOD = "none"
-const METHOD_OPTIONS = [{ value: NO_METHOD, label: "Nie podano" }, ...PAYMENT_METHODS]
+type PaymentMethod = NonNullable<Order["payment_method"]> | typeof NO_METHOD
+const METHOD_OPTIONS = [{ value: NO_METHOD, label: "Nie podano" }, ...toOptions(PAYMENT_METHOD_LABELS)]
 
 // Płatność: ile wpłacono z wartości zamówienia, sposób płatności, pobranie. Edycja w miejscu.
-export function PaymentSection({ orderId, payment }: { orderId: number; payment: Payment }) {
+export function PaymentSection({ order }: { order: Order }) {
+  const money = (amount: string) => formatMoney(amount, order.currency)
   const [editing, setEditing] = useState<string | false>(false)
-  const initial = { paid: payment.paidInput, payment_method: payment.method ?? NO_METHOD }
-  const form = useForm(initial)
-  const errors = form.errors as FormErrors
+  const initial = { paid: order.paid, payment_method: (order.payment_method ?? NO_METHOD) as PaymentMethod }
+  const update = useUpdatePayment(order.id)
+  const form = useForm(initial, update)
+  const { errors } = form
 
   const edit = (field?: string) => {
-    form.setData(initial)
-    form.clearErrors()
+    form.start(initial)
     setEditing(field ?? "first")
   }
   const submit = () => {
-    form.transform((data) => ({ ...data, payment_method: data.payment_method === NO_METHOD ? "" : data.payment_method }))
-    form.patch(`/orders/${orderId}/payment`, { preserveScroll: true, preserveState: "errors", onSuccess: () => setEditing(false) })
+    const paid = parseMoney(form.data.paid)
+    if (paid === null) return form.setErrors({ paid: [INVALID_MONEY] })
+    form.setErrors({})
+    const method = form.data.payment_method
+    update.mutate({ paid, payment_method: method === NO_METHOD ? null : method }, { onSuccess: () => setEditing(false) })
   }
 
   const overpaid =
-    payment.status === "overpaid"
-      ? [{ label: "Nadpłata", field: "paid", value: <span className="text-blue-600 tabular-nums dark:text-blue-400">{payment.overpaid}</span> }]
+    order.payment_status === "overpaid"
+      ? [{ label: "Nadpłata", field: "paid", value: <span className="text-blue-600 tabular-nums dark:text-blue-400">{money(order.overpaid)}</span> }]
       : []
 
   return (
@@ -152,12 +160,12 @@ export function PaymentSection({ orderId, payment }: { orderId: number; payment:
                 id="order-paid"
                 inputMode="decimal"
                 value={form.data.paid}
-                onChange={(e) => form.setData("paid", e.target.value)}
+                onChange={(e) => form.setField("paid", e.target.value)}
                 aria-invalid={!!errorText(errors, "paid")}
                 className="tabular-nums"
                 autoFocus={editing !== "payment_method"}
               />
-              <Button type="button" variant="outline" onClick={() => form.setData("paid", payment.totalInput)} title={`Całość: ${payment.total}`}>
+              <Button type="button" variant="outline" onClick={() => form.setField("paid", order.total)} title={`Całość: ${money(order.total)}`}>
                 Całość
               </Button>
             </div>
@@ -167,7 +175,7 @@ export function PaymentSection({ orderId, payment }: { orderId: number; payment:
               id="order-payment-method"
               options={METHOD_OPTIONS}
               value={form.data.payment_method}
-              onChange={(value) => form.setData("payment_method", value)}
+              onChange={(value) => form.setField("payment_method", value as PaymentMethod)}
             />
           </InlineField>
         </InlineForm>
@@ -180,14 +188,14 @@ export function PaymentSection({ orderId, payment }: { orderId: number; payment:
               field: "paid",
               value: (
                 <span className="-my-1 flex flex-wrap items-center gap-x-2">
-                  <PaidAmountBadge payment={payment} />
-                  <span className="text-muted-foreground tabular-nums">z {payment.total}</span>
+                  <PaidAmountBadge payment={order} />
+                  <span className="text-muted-foreground tabular-nums">z {money(order.total)}</span>
                 </span>
               ),
             },
             ...overpaid,
-            { label: "Sposób płatności", value: payment.methodLabel, field: "payment_method" },
-            { label: "Pobranie", value: payment.method === "cod" ? "Tak" : "Nie", field: "payment_method" },
+            { label: "Sposób płatności", value: order.payment_method && PAYMENT_METHOD_LABELS[order.payment_method], field: "payment_method" },
+            { label: "Pobranie", value: order.payment_method === "cod" ? "Tak" : "Nie", field: "payment_method" },
           ]}
         />
       )}
@@ -197,29 +205,28 @@ export function PaymentSection({ orderId, payment }: { orderId: number; payment:
 
 // Dostawa: sposób i koszt (zmiana kosztu przelicza wartość zamówienia). Sposób - z podpowiedziami z innych zamówień.
 export function ShippingSection({
-  orderId,
-  method,
-  price,
-  priceInput,
+  order,
   suggestions,
 }: {
-  orderId: number
-  method: string | null
-  price: string
-  priceInput: string
+  order: Order
   suggestions: string[]
 }) {
   const [editing, setEditing] = useState<string | false>(false)
-  const initial = { method: method ?? "", price: priceInput }
-  const form = useForm(initial)
-  const errors = form.errors as FormErrors
+  const initial = { method: order.shipping_method ?? "", price: order.shipping_price }
+  const update = useUpdateShipping(order.id)
+  const form = useForm(initial, update)
+  const { errors } = form
 
   const edit = (field?: string) => {
-    form.setData(initial)
-    form.clearErrors()
+    form.start(initial)
     setEditing(field ?? "first")
   }
-  const submit = () => form.patch(`/orders/${orderId}/shipping`, { preserveScroll: true, preserveState: "errors", onSuccess: () => setEditing(false) })
+  const submit = () => {
+    const price = parseMoney(form.data.price)
+    if (price === null) return form.setErrors({ price: [INVALID_MONEY] })
+    form.setErrors({})
+    update.mutate({ method: form.data.method, price }, { onSuccess: () => setEditing(false) })
+  }
 
   return (
     <PanelSection title="Dostawa">
@@ -230,7 +237,7 @@ export function ShippingSection({
               id="order-shipping-method"
               list="order-shipping-methods"
               value={form.data.method}
-              onChange={(e) => form.setData("method", e.target.value)}
+              onChange={(e) => form.setField("method", e.target.value)}
               autoFocus={editing !== "price"}
             />
             <datalist id="order-shipping-methods">
@@ -244,7 +251,7 @@ export function ShippingSection({
               id="order-shipping-price"
               inputMode="decimal"
               value={form.data.price}
-              onChange={(e) => form.setData("price", e.target.value)}
+              onChange={(e) => form.setField("price", e.target.value)}
               aria-invalid={!!errorText(errors, "price")}
               className="tabular-nums"
               autoFocus={editing === "price"}
@@ -255,8 +262,8 @@ export function ShippingSection({
         <InfoRows
           onEdit={edit}
           rows={[
-            { label: "Sposób dostawy", value: method, field: "method" },
-            { label: "Koszt dostawy", value: <span className="tabular-nums">{price}</span>, field: "price" },
+            { label: "Sposób dostawy", value: order.shipping_method, field: "method" },
+            { label: "Koszt dostawy", value: <span className="tabular-nums">{formatMoney(order.shipping_price, order.currency)}</span>, field: "price" },
           ]}
         />
       )}

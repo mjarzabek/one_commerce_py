@@ -2,7 +2,7 @@
 
 Formularz karty (produktu i wariantu) przychodzi jako słownik pól tekstowych - tak jak w Railsach `CARD_PARAMS`:
   name, sku, ean, manufacturer, category_id, description…, status, tax_rate, length_cm/width_cm/height_cm/weight_kg,
-  prices {price_group_id: "199,90"}, parameters [{name, value}]
+  prices {price_group_id: "199.90"}, parameters [{name, value}]
 Pola nieobecne w słowniku nie są zmieniane. U wariantu null w polu dziedziczonym = wartość z produktu głównego.
 
 Błędy pól mają klucze jak w Railsach: "name", "sku", "prices.<id>", "parameters.0.name", "stock.<id>", "base"…
@@ -34,7 +34,7 @@ from .models import (
 )
 from .money import parse_money
 
-INVALID_MONEY = "Nieprawidłowa kwota - wpisz np. 199,99"
+INVALID_MONEY = "Nieprawidłowa kwota - wpisz np. 199.99"
 INVALID_STOCK = "Podaj stan (0 lub więcej)"
 
 
@@ -163,7 +163,7 @@ def _clean_parameters(rows):
 
 
 def _parse_prices(inputs, errors):
-    """{group_id: "199,90" | ""} → {group_id: grosze | None (usuń cenę)}."""
+    """{group_id: "199.90" | ""} → {group_id: grosze | None (usuń cenę)}."""
     result = {}
     for group_id, value in inputs.items():
         if str(value or "").strip() == "":

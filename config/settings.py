@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
+    "ninja",  # komenda export_openapi_schema (typy frontendu)
     # Aplikacje projektu (odpowiedniki namespace'ów z app/models w Railsach)
     "core",
     "accounts",

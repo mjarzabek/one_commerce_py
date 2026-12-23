@@ -1,25 +1,38 @@
 import { Head } from "@/components/head"
-import { withPageData } from "@/lib/page-data"
-import { router } from "@/lib/inertia"
 import { ChevronDownIcon, PackageIcon, TagIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { useLocation } from "react-router";
 
 import { BulkActionBar } from "@/components/data-table/bulk-action-bar";
 import { DataTable } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/data-table/empty-state";
-import type { PaginationState } from "@/components/data-table/pagination";
 import { DataTableToolbar } from "@/components/data-table/toolbar";
-import type { FilterSchema, FilterValues } from "@/components/data-table/types";
 import { useServerTable } from "@/components/data-table/use-server-table";
 import { FullBleed } from "@/components/full-bleed";
-import { orderColumns, type OrderRow } from "@/components/orders/columns";
+import { orderColumns } from "@/components/orders/columns";
+import {
+    orderFilterSchema,
+    parseListParams,
+    saveView,
+} from "@/components/orders/list-params";
+import { useBulkChangeStatus } from "@/components/orders/mutations";
+import {
+    useOrders,
+    useOrderStatuses,
+    useShippingMethods,
+} from "@/components/orders/queries";
 import { StatusMenuItems } from "@/components/orders/status-menu";
 import {
     StatusSelect,
     StatusSidebar,
     type StatusSelection,
 } from "@/components/orders/status-sidebar";
-import { ordersWord, type StatusTree } from "@/components/orders/types";
+import {
+    ordersWord,
+    type OrderRow,
+    type OrderStatus,
+    type StatusTree,
+} from "@/components/orders/types";
 import { PageBar } from "@/components/page-bar";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,56 +42,49 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { plural } from "@/lib/plural";
 
-type View = {
-    q: string;
-    status: number | null;
-    group: number | null;
-    sort: string;
-    dir: "asc" | "desc";
-    per: number;
-};
-
-type Props = {
-    // Przy wejściu na listę serwer dosyła je osobnym zapytaniem (deferred) - do tego czasu tabela ma skeleton.
-    orders?: OrderRow[];
-    pagination?: PaginationState;
-    statusTree: StatusTree;
-    totalCount: number;
-    filterSchema: FilterSchema[];
-    filters: FilterValues;
-    view: View;
-    listQuery: string;
-};
-
+const EMPTY_TREE: StatusTree = { groups: [], ungrouped: [] };
 const rowId = (row: OrderRow) => row.id;
 const noun = (count: number) => plural(count, ordersWord);
 
-function OrdersIndex({
-    orders,
-    pagination,
-    statusTree,
-    totalCount,
-    filterSchema,
-    filters,
-    view,
-    listQuery,
-}: Props) {
-    const columns = useMemo(() => orderColumns(listQuery), [listQuery]);
+export default function OrdersIndex() {
+    const { search } = useLocation();
+    const { view, filters, apiFilters, query } = useMemo(
+        () => parseListParams(search),
+        [search],
+    );
+    const { data, error, isFetching, isPlaceholderData } = useOrders(query);
+    const statusTree = useOrderStatuses().data ?? EMPTY_TREE;
+    const shippingMethods = useShippingMethods().data;
+    const bulkChangeStatus = useBulkChangeStatus();
+
+    useEffect(() => saveView(view), [view]);
+
+    const filterSchema = useMemo(
+        () => orderFilterSchema(shippingMethods ?? []),
+        [shippingMethods],
+    );
+    const columns = useMemo(() => orderColumns(search), [search]);
     const table = useServerTable({
         url: "/orders",
         view,
-        pagination,
+        pagination: data,
         filterSchema,
         filters,
+        fetching: isFetching && isPlaceholderData,
     });
     const { selection } = table;
 
-    const rows = orders ?? [];
-    const total = pagination?.total ?? 0;
+    const rows = data?.items ?? [];
+    const total = data?.total ?? 0;
     const pageIds = rows.map((order) => order.id);
     const pageSelected =
         pageIds.length > 0 && pageIds.every(selection.isSelected);
     const selectedCount = selection.count(total);
+
+    const totalCount = [
+        ...statusTree.ungrouped,
+        ...statusTree.groups.flatMap((group) => group.statuses),
+    ].reduce((sum, status) => sum + status.count, 0);
 
     const selected: StatusSelection = {
         status: view.status,
@@ -86,17 +92,22 @@ function OrdersIndex({
     };
     const select = (next: StatusSelection) => table.visit(next);
 
-    const changeStatus = (statusId: number) =>
-        router.post(
-            "/orders/bulk",
-            table.bulkParams({
-                operation: "status",
-                status_id: String(statusId),
-            }),
-            {
-                preserveScroll: true,
-                onSuccess: () => selection.clear(),
-            },
+    const changeStatus = (status: OrderStatus) => {
+        const ids = [...selection.ids];
+        const target = selection.allMatching
+            ? { all: true, filters: apiFilters, excluded_ids: ids }
+            : { ids };
+        bulkChangeStatus.mutate(
+            { status, target },
+            { onSuccess: () => selection.clear() },
+        );
+    };
+
+    if (error && !data)
+        return (
+            <p className="text-destructive text-sm">
+                Nie udało się wczytać danych: {error.message}
+            </p>
         );
 
     return (
@@ -139,7 +150,7 @@ function OrdersIndex({
 
                         <DataTable<OrderRow>
                             data={rows}
-                            loading={!orders}
+                            loading={!data}
                             columns={columns}
                             rowId={rowId}
                             server={table}
@@ -207,7 +218,7 @@ function OrdersIndex({
                     >
                         <StatusMenuItems
                             tree={statusTree}
-                            onSelect={(status) => changeStatus(status.id)}
+                            onSelect={changeStatus}
                         />
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -215,5 +226,3 @@ function OrdersIndex({
         </>
     );
 }
-
-export default withPageData<Props>((_params, search) => `/orders${search}`, OrdersIndex, { keepPrevious: true })

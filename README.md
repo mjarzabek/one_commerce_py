@@ -26,6 +26,7 @@ cd frontend
 npm install
 npm run dev        # http://localhost:5173 (logowanie: one@example.com / password123)
 npm run check      # sprawdzenie typów TypeScript
+npm run api:types  # typy z OpenAPI → src/lib/api-schema.d.ts (po każdej zmianie schematów w backendzie)
 ```
 
 Vite przekazuje `/api` i `/admin` do Django na :8000, więc oba serwery muszą działać.
@@ -66,10 +67,18 @@ W `inventory/`: `services.py` (konfiguracja i ustawienia), `products.py` (zapis 
 `stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (lista z filtrami),
 `money.py` (kwoty), `api/settings.py` i `api/products.py` (endpointy). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
 
-W `orders/`: `services.py` (tworzenie zamówień, statusy, płatność, adresy, pozycje z rezerwacjami, ustawienia),
-`search.py` (lista), `api.py` (panel i ustawienia), `demo.py` (zamówienia do seeda). Osoba widzi tylko zamówienia
-w statusach z `Membership.allowed_status_ids` (`services.visible_orders`).
+W `orders/` (wzorzec, do którego dojdą pozostałe aplikacje):
+
+- `api/` - endpointy, tylko HTTP: `orders.py` (lista i karta), `items.py` (pozycje), `settings.py` (ustawienia),
+- `schemas/` - schematy wejścia i wyjścia oraz parametry listy,
+- `selectors.py` - odczyt: widoczność (`visible_orders` - tylko statusy z `Membership.allowed_status_ids`), lista, karta,
+- `services.py` - zapis: tworzenie zamówień, statusy, płatność, adresy, pozycje z rezerwacjami, ustawienia,
+- `demo.py` - zamówienia do seeda.
+
 Osoby konta (Ustawienia › Użytkownicy, tylko właściciel): `accounts/services.py` i `accounts/members_api.py`.
 
-Konwencja API: `GET` zwraca dane ekranu, akcje zwracają `{"message": "…"}` (tworzące także `"id"`).
+Konwencja API (lista i karta zamówienia): każdy endpoint ma `response=`, kwoty to tekst z kropką
+w obie strony (`"99.90"`, `core/money.py`; w bazie i serwisach - grosze). Na ekranie też kropka: `1 299.90 PLN`.
+Słowniki mają osobne endpointy, a akcje zwracają zmieniony zasób. Nazwy, komunikaty i adresy ekranów należą do frontendu.
+Starsza konwencja (`inventory`, `accounts`, ustawienia zamówień): `GET` zwraca dane ekranu, akcje `{"message": "…"}`.
 Błąd pola to `422 {"errors": {...}}` (`FormError`), a niedozwolona akcja to `409 {"detail": "…"}` (`ActionError`).

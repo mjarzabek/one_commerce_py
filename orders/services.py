@@ -28,16 +28,7 @@ from inventory import stock
 
 from .models import CustomField, Item, Order, Status, StatusChange, StatusGroup
 
-SOURCE_LABELS = dict(Order.Source.choices)
-PAYMENT_STATUS_LABELS = dict(Order.PaymentStatus.choices)
 PAYMENT_METHOD_LABELS = dict(Order.PaymentMethod.choices)
-STOCK_STATE_LABELS = {
-    "deducted": "Ściągnięty",
-    "returned": "Zwrócony",
-    "reserved": "Rezerwacja",
-    "cancelled": "Anulowany",
-    "none": "Bez rezerwacji",
-}
 
 # Pola adresów zamówienia (JSON): dostawa, dane do faktury i punkt odbioru (paczkomat, punkt kurierski).
 ADDRESS_FIELDS = {
@@ -107,25 +98,9 @@ def status_groups(account):
     return StatusGroup.objects.filter(account=account)
 
 
-def custom_fields(account):
-    return CustomField.objects.filter(account=account)
-
-
 def default_status(account):
     ensure_setup(account)
     return Status.objects.get(account=account, default=True)
-
-
-def shipping_methods(account):
-    """Sposoby dostawy użyte w zamówieniach konta (alfabetycznie) - podpowiedzi w formularzach i filtrze listy."""
-    return list(
-        Order.objects.filter(account=account)
-        .exclude(shipping_method__isnull=True)
-        .exclude(shipping_method="")
-        .order_by("shipping_method")
-        .values_list("shipping_method", flat=True)
-        .distinct()
-    )
 
 
 def next_number(account, at=None):
@@ -140,21 +115,6 @@ def next_number(account, at=None):
         )
         value = cursor.fetchone()[0]
     return f"{year}/{value:06d}"
-
-
-# --- Widoczność (Rails: Orders::OrderPolicy, Orders::StatusPolicy) ---------------------------------
-
-
-def visible_orders(membership):
-    """Zamówienia widoczne dla osoby: tylko w dozwolonych statusach (owner i osoby bez ograniczeń - wszystkie)."""
-    scope = Order.objects.filter(account_id=membership.account_id)
-    return scope if membership.all_statuses else scope.filter(status_id__in=membership.allowed_status_ids)
-
-
-def visible_statuses(membership):
-    """Statusy, które osoba widzi na liście i może ustawić zamówieniu."""
-    scope = Status.objects.filter(account_id=membership.account_id)
-    return scope if membership.all_statuses else scope.filter(pk__in=membership.allowed_status_ids)
 
 
 # --- Tworzenie zamówienia -----------------------------------------------------------------------
@@ -357,22 +317,26 @@ def change_statuses(orders, status, *, user=None):
     return count
 
 
+@transaction.atomic
 def update_payment(order, *, paid_cents, payment_method):
     """Kwota wpłacona (grosze, >= 0) i metoda płatności. Status płatności przelicza się sam."""
     if not isinstance(paid_cents, int) or paid_cents < 0:
-        raise FormError({"paid": ["Podaj kwotę, np. 99,90"]})
+        raise FormError({"paid": ["Podaj kwotę, np. 99.90"]})
     if payment_method and payment_method not in PAYMENT_METHOD_LABELS:
         raise FormError({"payment_method": ["Nieznana metoda płatności"]})
+    _lock(order)
     order.paid_cents = paid_cents
     order.payment_method = payment_method or None
     order.save(update_fields=["paid_cents", "payment_method"])
     return order
 
 
+@transaction.atomic
 def update_shipping(order, *, method, price_cents):
     """Sposób i koszt dostawy (grosze, >= 0). Wartość zamówienia i status płatności przeliczają się."""
     if not isinstance(price_cents, int) or price_cents < 0:
-        raise FormError({"price": ["Podaj kwotę, np. 14,99"]})
+        raise FormError({"price": ["Podaj kwotę, np. 14.99"]})
+    _lock(order)
     order.shipping_method = (method or "").strip() or None
     order.shipping_cents = price_cents
     order.recalculate_totals()
@@ -486,7 +450,7 @@ def _clean_address(kind, attrs):
 
 ITEM_ERRORS = {
     "quantity": "Podaj liczbę sztuk (co najmniej 1)",
-    "unit_price": "Podaj cenę, np. 99,90",
+    "unit_price": "Podaj cenę, np. 99.90",
     "name": "Podaj nazwę",
 }
 
@@ -662,7 +626,8 @@ def _save_unique(instance):
 
 
 def _next_position(model, account):
-    return (model.objects.filter(account=account).aggregate(m=Max("position"))["m"] or -1) + 1
+    last = model.objects.filter(account=account).aggregate(m=Max("position"))["m"]
+    return 0 if last is None else last + 1
 
 
 def _group(account, group_id):
