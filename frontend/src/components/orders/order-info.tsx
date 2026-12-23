@@ -18,7 +18,7 @@ import { formatMoney, INVALID_MONEY, parseMoney } from "@/lib/money"
 import { plural } from "@/lib/plural"
 import { cn } from "@/lib/utils"
 
-// Sekcje paska nad produktami: status, płatność, dostawa i wartość.
+// Sekcje paska nad produktami: status, płatność i dostawa.
 // Ten sam układ co reszta panelu: tytuł i wiersze etykieta → wartość; kliknięcie w wiersz otwiera edycję sekcji.
 
 // Jak długo zamówienie jest w statusie: „przed chwilą”, „od 5 min”, „od 3 godz.”, „od 2 dni”.
@@ -103,23 +103,6 @@ export function StatusSection({
   )
 }
 
-// Wartość zamówienia z rozbiciem na produkty i dostawę.
-export function ValueSection({ order }: { order: Order }) {
-  const money = (amount: string) => formatMoney(amount, order.currency)
-  const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0)
-  return (
-    <PanelSection title="Wartość">
-      <InfoRows
-        rows={[
-          { label: `Produkty (${quantity} szt.)`, value: <span className="tabular-nums">{money(order.subtotal)}</span> },
-          { label: "Dostawa", value: <span className="tabular-nums">{money(order.shipping_price)}</span> },
-          { label: "Razem", value: <span className="font-semibold tabular-nums">{money(order.total)}</span> },
-        ]}
-      />
-    </PanelSection>
-  )
-}
-
 const NO_METHOD = "none"
 type PaymentMethod = NonNullable<Order["payment_method"]> | typeof NO_METHOD
 const METHOD_OPTIONS = [{ value: NO_METHOD, label: "Nie podano" }, ...toOptions(PAYMENT_METHOD_LABELS)]
@@ -144,11 +127,6 @@ export function PaymentSection({ order }: { order: Order }) {
     const method = form.data.payment_method
     update.mutate({ paid, payment_method: method === NO_METHOD ? null : method }, { onSuccess: () => setEditing(false) })
   }
-
-  const overpaid =
-    order.payment_status === "overpaid"
-      ? [{ label: "Nadpłata", field: "paid", value: <span className="text-blue-600 tabular-nums dark:text-blue-400">{money(order.overpaid)}</span> }]
-      : []
 
   return (
     <PanelSection title="Płatność">
@@ -187,13 +165,12 @@ export function PaymentSection({ order }: { order: Order }) {
               label: "Zapłacono",
               field: "paid",
               value: (
-                <span className="-my-1 flex flex-wrap items-center gap-x-2">
+                <span className="-my-0.5 flex flex-wrap items-center gap-x-2">
                   <PaidAmountBadge payment={order} />
-                  <span className="text-muted-foreground tabular-nums">z {money(order.total)}</span>
+                  <span className="text-muted-foreground whitespace-nowrap tabular-nums">z {money(order.total)}</span>
                 </span>
               ),
             },
-            ...overpaid,
             { label: "Sposób płatności", value: order.payment_method && PAYMENT_METHOD_LABELS[order.payment_method], field: "payment_method" },
             { label: "Pobranie", value: order.payment_method === "cod" ? "Tak" : "Nie", field: "payment_method" },
           ]}

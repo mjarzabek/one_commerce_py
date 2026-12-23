@@ -26,11 +26,20 @@ export function PaymentBadge({ payment }: { payment: PaymentInfo }) {
   return <Badge className={cn("border-transparent", tone.className)}>{tone.label}</Badge>
 }
 
-// Kwota wpłacona w kolorze stanu płatności (jak „Zapłacono X z Y”).
+// Kwota wpłacona na karcie zamówienia - sam kolor mówi, czy się zgadza: za mało, dokładnie tyle, za dużo.
+const UNDERPAID = { label: "Niedopłata", className: "bg-red-500/15 text-red-700 dark:text-red-400" }
+const AMOUNT_TONES: Record<PaymentInfo["payment_status"], { label: string; className: string }> = {
+  unpaid: UNDERPAID,
+  partial: UNDERPAID,
+  paid: { label: "Kwota się zgadza", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
+  overpaid: { label: "Nadpłata", className: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
+}
+
+// Tło wystaje w lewo o swój odstęp, żeby sama kwota była w jednej linii z wartościami w wierszach niżej.
 export function PaidAmountBadge({ payment }: { payment: PaymentInfo }) {
-  const tone = paymentTone(payment)
+  const tone = AMOUNT_TONES[payment.payment_status]
   return (
-    <span className={cn("inline-flex h-7 items-center rounded-md px-2 font-semibold tabular-nums", tone.className)} title={tone.label}>
+    <span className={cn("-ml-2 inline-flex h-6 items-center rounded-md px-2 font-semibold whitespace-nowrap tabular-nums", tone.className)} title={tone.label}>
       {formatMoney(payment.paid, payment.currency)}
     </span>
   )

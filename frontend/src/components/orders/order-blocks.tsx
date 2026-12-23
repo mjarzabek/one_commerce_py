@@ -152,7 +152,10 @@ export function InlineForm({
         }
       }}
     >
-      <div className="grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] items-start gap-x-4 gap-y-2 text-sm">{children}</div>
+      {/* W wąskiej kolumnie (np. pasek statusu) etykiety nad polami. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-x-4 gap-y-1 text-sm @3xs:grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] @3xs:gap-y-2">{children}</div>
+      </div>
       {extra}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
@@ -170,7 +173,7 @@ export function InlineForm({
 export function InlineField({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (
     <>
-      <label htmlFor={id} className="text-muted-foreground flex min-h-9 items-center">
+      <label htmlFor={id} className="text-muted-foreground flex items-center not-first:mt-2 @3xs:min-h-9 @3xs:not-first:mt-0">
         {label}
       </label>
       <div className="flex min-w-0 flex-col gap-1">

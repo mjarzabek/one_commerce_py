@@ -16,7 +16,6 @@ import {
     PaymentSection,
     ShippingSection,
     StatusSection,
-    ValueSection,
 } from "@/components/orders/order-info";
 import { ItemsCard } from "@/components/orders/items-card";
 import { SOURCE_LABELS } from "@/components/orders/labels";
@@ -121,48 +120,46 @@ function OrderShow({
             />
 
             <div className="flex flex-col gap-4">
-                <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]">
-                    <OrderInfoPanel order={order} customFields={customFields} />
-
-                    <div className="flex min-w-0 flex-col gap-4">
-                        <OrderBar
-                            order={order}
-                            statusTree={statusTree}
-                            shippingMethods={shippingMethods}
-                        />
-                        <ItemsCard
+                <OrderBar
+                    order={order}
+                    statusTree={statusTree}
+                    shippingMethods={shippingMethods}
+                />
+                <ItemsCard
+                    orderId={order.id}
+                    items={order.items}
+                    currency={order.currency}
+                    stockLocked={
+                        order.stock_state === "deducted" ||
+                        order.stock_state === "returned"
+                    }
+                />
+                <OrderInfoPanel order={order} customFields={customFields} />
+                {/* Dostawa, faktura i punkt odbioru obok siebie, gdy jest miejsce. */}
+                <div className="@container">
+                    <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                        <AddressCard
                             orderId={order.id}
-                            items={order.items}
-                            currency={order.currency}
-                            stockLocked={
-                                order.stock_state === "deducted" ||
-                                order.stock_state === "returned"
-                            }
+                            kind="shipping"
+                            address={order.shipping_address}
                         />
-                        {/* Dostawa, faktura i punkt odbioru obok siebie, gdy jest miejsce. */}
-                        <div className="@container">
-                            <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
-                                <AddressCard
-                                    orderId={order.id}
-                                    kind="shipping"
-                                    address={order.shipping_address}
-                                />
-                                <AddressCard
-                                    orderId={order.id}
-                                    kind="billing"
-                                    address={order.billing_address}
-                                    wantsInvoice={order.wants_invoice}
-                                />
-                                <AddressCard
-                                    orderId={order.id}
-                                    kind="pickup"
-                                    address={order.pickup_point}
-                                />
-                            </div>
+                        <AddressCard
+                            orderId={order.id}
+                            kind="billing"
+                            address={order.billing_address}
+                            wantsInvoice={order.wants_invoice}
+                        />
+                        {/* Przy dwóch kolumnach punkt odbioru na całą szerokość - bez pustego miejsca obok. */}
+                        <div className="@2xl:col-span-2 @5xl:col-span-1 [&>*]:h-full">
+                            <AddressCard
+                                orderId={order.id}
+                                kind="pickup"
+                                address={order.pickup_point}
+                            />
                         </div>
-                        <HistoryCard changes={order.status_changes} />
                     </div>
                 </div>
+                <HistoryCard changes={order.status_changes} />
             </div>
         </>
     );
@@ -215,7 +212,7 @@ function OrderNavigation({ navigation }: { navigation: Navigation }) {
     );
 }
 
-// Pasek nad produktami: status, płatność, dostawa i wartość. Linie między sekcjami to tło prześwitujące
+// Pasek nad produktami: status, płatność i dostawa. Linie między sekcjami to tło prześwitujące
 // przez odstęp 1px (działa przy każdej liczbie kolumn).
 function OrderBar({
     order,
@@ -228,7 +225,7 @@ function OrderBar({
 }) {
     return (
         <Card className="@container gap-0 overflow-hidden py-0">
-            <div className="bg-border grid gap-px @2xl:grid-cols-2 @5xl:grid-cols-4 [&>section]:bg-card">
+            <div className="bg-border grid gap-px @3xl:grid-cols-3 [&>section]:bg-card">
                 <StatusSection
                     orderId={order.id}
                     status={order.status}
@@ -243,13 +240,12 @@ function OrderBar({
                     order={order}
                     suggestions={shippingMethods}
                 />
-                <ValueSection order={order} />
             </div>
         </Card>
     );
 }
 
-// Boks po lewej: informacje (klient, źródło), dokumenty, wiadomość klienta, notatka i pola dodatkowe.
+// Boks pod produktami: informacje (klient, źródło), dokumenty, wiadomość klienta, notatka i pola dodatkowe.
 function OrderInfoPanel({
     order,
     customFields,
@@ -258,27 +254,35 @@ function OrderInfoPanel({
     customFields: CustomFieldDefinition[];
 }) {
     return (
-        <Card className="gap-0 divide-y py-0">
-            <InfoSection
-                order={order}
-                source={[SOURCE_LABELS[order.source], order.source_channel]
-                    .filter(Boolean)
-                    .join(" · ")}
-            />
-            <DocumentsSection wantsInvoice={order.wants_invoice} />
-            {order.customer_message && (
-                <PanelSection title="Wiadomość od klienta">
-                    <p className="text-sm whitespace-pre-line">
-                        {order.customer_message}
-                    </p>
-                </PanelSection>
-            )}
-            <NotesSection order={order} />
-            <CustomFieldsSection
-                orderId={order.id}
-                fields={customFields}
-                values={order.custom_fields}
-            />
+        // Na szerokim ekranie dwie kolumny: klient i dokumenty | wiadomość, notatka i pola dodatkowe.
+        // Na wąskim sekcje jedna pod drugą.
+        <Card className="@container gap-0 py-0">
+            <div className="grid divide-y @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0">
+                <div className="flex flex-col divide-y">
+                    <InfoSection
+                        order={order}
+                        source={[SOURCE_LABELS[order.source], order.source_channel]
+                            .filter(Boolean)
+                            .join(" · ")}
+                    />
+                    <DocumentsSection wantsInvoice={order.wants_invoice} />
+                </div>
+                <div className="flex flex-col divide-y">
+                    {order.customer_message && (
+                        <PanelSection title="Wiadomość od klienta">
+                            <p className="text-sm whitespace-pre-line">
+                                {order.customer_message}
+                            </p>
+                        </PanelSection>
+                    )}
+                    <NotesSection order={order} />
+                    <CustomFieldsSection
+                        orderId={order.id}
+                        fields={customFields}
+                        values={order.custom_fields}
+                    />
+                </div>
+            </div>
         </Card>
     );
 }
