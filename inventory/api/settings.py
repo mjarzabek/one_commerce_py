@@ -15,7 +15,7 @@ from panel.auth import panel
 
 from .. import services
 from ..models import Category, Price, PriceGroup, Product, StockItem, Warehouse
-from ..schemas import (
+from ..schemas.settings import (
     CatalogIn,
     CatalogsOut,
     CategoriesOut,

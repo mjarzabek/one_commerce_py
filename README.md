@@ -56,7 +56,8 @@ uv run ruff check . && uv run ruff format .
 | Katalog | Zawartość | Odpowiednik w Railsach |
 |---|---|---|
 | `config/` | settings, urls, `api.py` (NinjaAPI) | `config/`, `routes.rb` |
-| `core/` | auth sesyjny, uprawnienia, format błędów, `TimestampedModel` | `concerns/`, `Current` |
+| `core/` | kwoty, nazwy, format błędów, `TimestampedModel`; nie importuje aplikacji | `concerns/` |
+| `panel/` | dostęp do panelu: auth sesyjny i uprawnienia | `Current`, `require_authentication` |
 | `accounts/` | User, Account, Membership, ApiToken, logowanie | `accounts.rb`, `SessionsController` |
 | `licensing/` | licencje modułów | `licensing.rb`, `ModuleLicense` |
 | `inventory/` | magazyny, katalogi, ceny, kategorie, produkty, stany | `inventory.rb`, `app/models/inventory/` |
@@ -64,16 +65,20 @@ uv run ruff check . && uv run ruff format .
 | `orders/` | zamówienia, pozycje, statusy, pola dodatkowe, lista z filtrami | `orders.rb`, `app/models/orders/`, `app/policies/orders/` |
 
 W `inventory/`: `services.py` (konfiguracja i ustawienia), `products.py` (zapis karty, warianty, ceny, zdjęcia),
-`stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (lista z filtrami),
-`money.py` (kwoty), `api/settings.py` i `api/products.py` (endpointy). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
+`stock.py` (jedyne miejsce zmieniające stany: przyjęcia, rezerwacje, wydania, zwroty), `search.py` (filtry i sortowanie listy),
+`selectors/` (odczyt: dane listy i kart), `schemas/` (wejście i wyjście), `money.py` (kwoty), `api/` (endpointy: produkty,
+warianty, zdjęcia, rezerwacje, ustawienia). Zdjęcia trafiają do `media/` (`MEDIA_ROOT`).
 
 W `orders/` (wzorzec, do którego dojdą pozostałe aplikacje):
 
 - `api/` - endpointy, tylko HTTP: `orders.py` (lista i karta), `items.py` (pozycje), `settings.py` (ustawienia),
 - `schemas/` - schematy wejścia i wyjścia oraz parametry listy,
 - `selectors.py` - odczyt: widoczność (`visible_orders` - tylko statusy z `Membership.allowed_status_ids`), lista, karta,
-- `services.py` - zapis: tworzenie zamówień, statusy, płatność, adresy, pozycje z rezerwacjami, ustawienia,
+- `services/` - zapis, plik na temat: tworzenie zamówień, statusy, płatność i dostawa, adresy, pozycje, pola dodatkowe,
 - `demo.py` - zamówienia do seeda.
+
+Nowe konto dostaje domyślne statusy, magazyn, katalog i grupę cenową od razu przy utworzeniu (`signals.py` →
+`services.create_defaults`); kontom sprzed tej zmiany uzupełniają je migracje.
 
 Osoby konta (Ustawienia › Użytkownicy, tylko właściciel): `accounts/services.py` i `accounts/members_api.py`.
 

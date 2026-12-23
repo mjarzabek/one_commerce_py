@@ -1,4 +1,4 @@
-"""Odczyt zamówień: widoczność, lista z filtrami, karta i słowniki. Zapis - services.py."""
+"""Odczyt zamówień: widoczność, lista z filtrami, karta i słowniki. Zapis - services/."""
 
 import math
 import re

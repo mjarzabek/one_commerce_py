@@ -356,11 +356,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Edit Product
-         * @description Karta produktu. Produkt z wariantami pokazuje tylko wartości wyliczone z wariantów (`summary`).
-         */
-        get: operations["inventory_api_products_edit_product"];
+        /** Show Product */
+        get: operations["inventory_api_products_show_product"];
         put?: never;
         post?: never;
         /** Delete Product */
@@ -406,7 +403,7 @@ export interface paths {
          * @description Ceny nowego wariantu podpowiadamy z ostatniego wariantu (pierwszy wariant - z cen produktu).
          *     Wszystkie pola z dziedziczeniem zaczynają puste - wariant bierze je z produktu głównego.
          */
-        get: operations["inventory_api_products_new_variant"];
+        get: operations["inventory_api_variants_new_variant"];
         put?: never;
         post?: never;
         delete?: never;
@@ -425,7 +422,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Create Variant */
-        post: operations["inventory_api_products_create_variant"];
+        post: operations["inventory_api_variants_create_variant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -439,16 +436,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Edit Variant */
-        get: operations["inventory_api_products_edit_variant"];
+        /** Show Variant */
+        get: operations["inventory_api_variants_show_variant"];
         put?: never;
         post?: never;
         /** Delete Variant */
-        delete: operations["inventory_api_products_delete_variant"];
+        delete: operations["inventory_api_variants_delete_variant"];
         options?: never;
         head?: never;
         /** Update Variant */
-        patch: operations["inventory_api_products_update_variant"];
+        patch: operations["inventory_api_variants_update_variant"];
         trace?: never;
     };
     "/api/inventory/products/{product_id}/images": {
@@ -464,7 +461,7 @@ export interface paths {
          * Add Images
          * @description Dodawanie zdjęć (kilka naraz). Zapisują się od razu, bez paska zapisu formularza.
          */
-        post: operations["inventory_api_products_add_images"];
+        post: operations["inventory_api_images_add_images"];
         delete?: never;
         options?: never;
         head?: never;
@@ -482,14 +479,14 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete Image */
-        delete: operations["inventory_api_products_delete_image"];
+        delete: operations["inventory_api_images_delete_image"];
         options?: never;
         head?: never;
         /**
          * Move Image
          * @description Nowe miejsce zdjęcia (0 = zdjęcie główne).
          */
-        patch: operations["inventory_api_products_move_image"];
+        patch: operations["inventory_api_images_move_image"];
         trace?: never;
     };
     "/api/inventory/reservations/{reservation_id}/release": {
@@ -502,7 +499,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Release Reservation */
-        post: operations["inventory_api_products_release_reservation"];
+        post: operations["inventory_api_reservations_release_reservation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -519,7 +516,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Fulfill Reservation */
-        post: operations["inventory_api_products_fulfill_reservation"];
+        post: operations["inventory_api_reservations_fulfill_reservation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1283,6 +1280,123 @@ export interface components {
             /** Parent Id */
             parent_id?: number | null;
         };
+        /**
+         * ListViewOut
+         * @description Sposób wyświetlania listy, z którym policzono odpowiedź.
+         */
+        ListViewOut: {
+            /** Q */
+            q: string;
+            /** Catalog Id */
+            catalog_id: number;
+            /** Warehouse Id */
+            warehouse_id: number | null;
+            /** Price Group Id */
+            price_group_id: number;
+            /** Sort */
+            sort: string;
+            /**
+             * Dir
+             * @enum {string}
+             */
+            dir: "asc" | "desc";
+            /** Per */
+            per: number;
+        };
+        /** ListWarehouse */
+        ListWarehouse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Strict Control */
+            strict_control: boolean;
+        };
+        /** PaginationOut */
+        PaginationOut: {
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per */
+            per: number;
+            /** Total */
+            total: number;
+        };
+        /** ProductListOut */
+        ProductListOut: {
+            /** Products */
+            products: components["schemas"]["ProductRowOut"][];
+            pagination: components["schemas"]["PaginationOut"];
+            /** Filterschema */
+            filterSchema: {
+                [key: string]: unknown;
+            }[];
+            /** Filters */
+            filters: {
+                [key: string]: string;
+            };
+            view: components["schemas"]["ListViewOut"];
+            /** Catalogs */
+            catalogs: components["schemas"]["Option"][];
+            catalog: components["schemas"]["Option"];
+            /** Warehouses */
+            warehouses: components["schemas"]["ListWarehouse"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: string;
+            };
+            /** Pricegroups */
+            priceGroups: components["schemas"]["PriceGroupOption"][];
+        };
+        /** ProductRowOut */
+        ProductRowOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string | null;
+            /** Ean */
+            ean: string | null;
+            /** Price */
+            price: string | null;
+            /** Stock */
+            stock: number;
+            /** Sellable */
+            sellable: boolean;
+            /** Reserved */
+            reserved: number;
+            /** Priceinput */
+            priceInput: string | null;
+            /** Status */
+            status: string;
+            /** Image */
+            image: string | null;
+            /** Variants */
+            variants: components["schemas"]["VariantRowOut"][];
+        };
+        /** VariantRowOut */
+        VariantRowOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string | null;
+            /** Ean */
+            ean: string | null;
+            /** Price */
+            price: string | null;
+            /** Stock */
+            stock: number;
+            /** Sellable */
+            sellable: boolean;
+            /** Reserved */
+            reserved: number;
+            /** Priceinput */
+            priceInput: string | null;
+        };
         /** CreatedOut */
         CreatedOut: {
             /** Message */
@@ -1292,7 +1406,7 @@ export interface components {
         };
         /**
          * CardIn
-         * @description Pola karty produktu albo wariantu (Rails: CARD_PARAMS). Pola pominięte nie są zmieniane;
+         * @description Pola karty produktu albo wariantu. Pola pominięte nie są zmieniane;
          *     u wariantu null w polu dziedziczonym = wartość z produktu głównego.
          */
         CardIn: {
@@ -1397,6 +1511,364 @@ export interface components {
             /** Available */
             available?: string | number | null;
         };
+        /**
+         * CardOut
+         * @description Wartości pól formularza. Nowy produkt i wariant nie mają jeszcze `id`.
+         */
+        CardOut: {
+            /** Tax Rate */
+            tax_rate: string;
+            /** Parameters */
+            parameters: components["schemas"]["ParameterOut"][];
+            /** Manufacturer */
+            manufacturer: string;
+            /** Category Id */
+            category_id: string;
+            /** Description */
+            description: string | null;
+            /** Description Extra 1 */
+            description_extra_1: string | null;
+            /** Description Extra 2 */
+            description_extra_2: string | null;
+            /** Description Extra 3 */
+            description_extra_3: string | null;
+            /** Length Cm */
+            length_cm: string;
+            /** Width Cm */
+            width_cm: string;
+            /** Height Cm */
+            height_cm: string;
+            /** Weight Kg */
+            weight_kg: string;
+            /** Id */
+            id: number | null;
+            /** Catalog Id */
+            catalog_id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string;
+            /** Ean */
+            ean: string;
+            /** Status */
+            status: string;
+            /** Prices */
+            prices: {
+                [key: string]: string | null;
+            };
+            /** Hasvariants */
+            hasVariants: boolean;
+        };
+        /** CategoryOption */
+        CategoryOption: {
+            /** Id */
+            id: number;
+            /** Path */
+            path: string;
+            /** Catalog Id */
+            catalog_id: number | null;
+        };
+        /** FormPriceGroup */
+        FormPriceGroup: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Currency */
+            currency: string;
+            /** Default */
+            default: boolean;
+        };
+        /** ParameterOut */
+        ParameterOut: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
+        /** ProductFormOut */
+        ProductFormOut: {
+            catalog: components["schemas"]["Option"];
+            /** Categories */
+            categories: components["schemas"]["CategoryOption"][];
+            /** Pricegroups */
+            priceGroups: components["schemas"]["FormPriceGroup"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: string;
+            };
+            /** Taxrates */
+            taxRates: string[];
+            product: components["schemas"]["CardOut"];
+            /** Catalogs */
+            catalogs: components["schemas"]["Option"][];
+            /** Catalogpricegroups */
+            catalogPriceGroups: {
+                [key: string]: number[];
+            };
+        };
+        /**
+         * ActivityOut
+         * @description Historia i rezerwacje; `product` - nazwa wariantu, gdy to karta produktu z wariantami.
+         */
+        ActivityOut: {
+            /** Movements */
+            movements: components["schemas"]["MovementOut"][];
+            /** Pricechanges */
+            priceChanges: components["schemas"]["PriceChangeOut"][];
+            /** Reservations */
+            reservations: components["schemas"]["ReservationOut"][];
+            /** Limit */
+            limit: number;
+        };
+        /** CardVariantOut */
+        CardVariantOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string | null;
+            /** Ean */
+            ean: string | null;
+            /** Price */
+            price: string | null;
+            /** Available */
+            available: number;
+            /** Levels */
+            levels: {
+                [key: string]: components["schemas"]["LevelOut"];
+            };
+        };
+        /** ImageOut */
+        ImageOut: {
+            /** Id */
+            id: number;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+        };
+        /** LevelOut */
+        LevelOut: {
+            /** On Hand */
+            on_hand: number;
+            /** Reserved */
+            reserved: number;
+        };
+        /** MovementOut */
+        MovementOut: {
+            /** Id */
+            id: number;
+            /** Product */
+            product: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+            /** Reason */
+            reason: string;
+            /** Warehouse */
+            warehouse: string | null;
+            /** Description */
+            description: string | null;
+            /** User */
+            user: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PriceChangeOut */
+        PriceChangeOut: {
+            /** Id */
+            id: number;
+            /** Product */
+            product: string | null;
+            /** Pricegroup */
+            priceGroup: string;
+            /** Before */
+            before: string | null;
+            /** After */
+            after: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "set" | "up" | "down";
+            /** User */
+            user: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ReservationOut */
+        ReservationOut: {
+            /** Id */
+            id: number;
+            /** Product */
+            product: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Warehouse */
+            warehouse: string | null;
+            /** Holder */
+            holder: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SimpleProductCardOut */
+        SimpleProductCardOut: {
+            catalog: components["schemas"]["Option"];
+            /** Categories */
+            categories: components["schemas"]["CategoryOption"][];
+            /** Pricegroups */
+            priceGroups: components["schemas"]["FormPriceGroup"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: string;
+            };
+            /** Taxrates */
+            taxRates: string[];
+            product: components["schemas"]["CardOut"];
+            /** Catalogs */
+            catalogs: components["schemas"]["Option"][];
+            /** Catalogpricegroups */
+            catalogPriceGroups: {
+                [key: string]: number[];
+            };
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            activity: components["schemas"]["ActivityOut"];
+            /** Reservationsenabled */
+            reservationsEnabled: boolean;
+            summary: components["schemas"]["SummaryOut"];
+            stock: components["schemas"]["StockOut"];
+        };
+        /** StockOut */
+        StockOut: {
+            /** Warehouses */
+            warehouses: components["schemas"]["StockWarehouse"][];
+        };
+        /** StockWarehouse */
+        StockWarehouse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** On Hand */
+            on_hand: number;
+            /** Reserved */
+            reserved: number;
+            /** Strict Control */
+            strict_control: boolean;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Available */
+            available: number;
+            /** Price */
+            price: string | null;
+            /** Pricegroup */
+            priceGroup: string;
+        };
+        /**
+         * VariantProductCardOut
+         * @description Produkt z wariantami: bez własnego stanu, za to z listą wariantów i ich stanami w magazynach.
+         */
+        VariantProductCardOut: {
+            catalog: components["schemas"]["Option"];
+            /** Categories */
+            categories: components["schemas"]["CategoryOption"][];
+            /** Pricegroups */
+            priceGroups: components["schemas"]["FormPriceGroup"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: string;
+            };
+            /** Taxrates */
+            taxRates: string[];
+            product: components["schemas"]["CardOut"];
+            /** Catalogs */
+            catalogs: components["schemas"]["Option"][];
+            /** Catalogpricegroups */
+            catalogPriceGroups: {
+                [key: string]: number[];
+            };
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            activity: components["schemas"]["ActivityOut"];
+            /** Reservationsenabled */
+            reservationsEnabled: boolean;
+            summary: components["schemas"]["SummaryOut"];
+            /** Variants */
+            variants: components["schemas"]["CardVariantOut"][];
+            /** Warehouses */
+            warehouses: components["schemas"]["Option"][];
+        };
+        /** InheritedOut */
+        InheritedOut: {
+            /** Tax Rate */
+            tax_rate: string;
+            /** Parameters */
+            parameters: components["schemas"]["ParameterOut"][];
+            /** Manufacturer */
+            manufacturer: string;
+            /** Category Id */
+            category_id: string;
+            /** Description */
+            description: string | null;
+            /** Description Extra 1 */
+            description_extra_1: string | null;
+            /** Description Extra 2 */
+            description_extra_2: string | null;
+            /** Description Extra 3 */
+            description_extra_3: string | null;
+            /** Length Cm */
+            length_cm: string;
+            /** Width Cm */
+            width_cm: string;
+            /** Height Cm */
+            height_cm: string;
+            /** Weight Kg */
+            weight_kg: string;
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+        };
+        /** ParentOut */
+        ParentOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string | null;
+        };
+        /** VariantFormOut */
+        VariantFormOut: {
+            catalog: components["schemas"]["Option"];
+            /** Categories */
+            categories: components["schemas"]["CategoryOption"][];
+            /** Pricegroups */
+            priceGroups: components["schemas"]["FormPriceGroup"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: string;
+            };
+            /** Taxrates */
+            taxRates: string[];
+            variant: components["schemas"]["CardOut"];
+            parent: components["schemas"]["ParentOut"];
+            inherited: components["schemas"]["InheritedOut"];
+        };
         /** VariantIn */
         VariantIn: {
             variant: components["schemas"]["CardIn"];
@@ -1404,6 +1876,31 @@ export interface components {
             stock?: {
                 [key: string]: string | number | null;
             } | null;
+        };
+        /** VariantCardOut */
+        VariantCardOut: {
+            catalog: components["schemas"]["Option"];
+            /** Categories */
+            categories: components["schemas"]["CategoryOption"][];
+            /** Pricegroups */
+            priceGroups: components["schemas"]["FormPriceGroup"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: string;
+            };
+            /** Taxrates */
+            taxRates: string[];
+            variant: components["schemas"]["CardOut"];
+            parent: components["schemas"]["ParentOut"];
+            inherited: components["schemas"]["InheritedOut"];
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            stock: components["schemas"]["StockOut"];
+            activity: components["schemas"]["ActivityOut"];
+            /** Reservationsenabled */
+            reservationsEnabled: boolean;
+            /** Siblings */
+            siblings: components["schemas"]["Option"][];
         };
         /** ImagePositionIn */
         ImagePositionIn: {
@@ -2081,6 +2578,7 @@ export interface components {
         /**
          * ItemUpdateIn
          * @description Tylko zmieniane pola. Nazwę, SKU i VAT można zmienić w pozycji spoza katalogu.
+         *     Pole można pominąć, ale nie wysłać null - stąd typy bez `| None`.
          */
         ItemUpdateIn: {
             /** Quantity */
@@ -2652,7 +3150,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProductListOut"];
+                };
             };
         };
     };
@@ -2772,11 +3272,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProductFormOut"];
+                };
             };
         };
     };
-    inventory_api_products_edit_product: {
+    inventory_api_products_show_product: {
         parameters: {
             query?: never;
             header?: never;
@@ -2792,7 +3294,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SimpleProductCardOut"] | components["schemas"]["VariantProductCardOut"];
+                };
             };
         };
     };
@@ -2866,7 +3370,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_new_variant: {
+    inventory_api_variants_new_variant: {
         parameters: {
             query?: never;
             header?: never;
@@ -2882,11 +3386,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VariantFormOut"];
+                };
             };
         };
     };
-    inventory_api_products_create_variant: {
+    inventory_api_variants_create_variant: {
         parameters: {
             query?: never;
             header?: never;
@@ -2912,7 +3418,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_edit_variant: {
+    inventory_api_variants_show_variant: {
         parameters: {
             query?: never;
             header?: never;
@@ -2928,11 +3434,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VariantCardOut"];
+                };
             };
         };
     };
-    inventory_api_products_delete_variant: {
+    inventory_api_variants_delete_variant: {
         parameters: {
             query?: never;
             header?: never;
@@ -2954,7 +3462,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_update_variant: {
+    inventory_api_variants_update_variant: {
         parameters: {
             query?: never;
             header?: never;
@@ -2980,7 +3488,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_add_images: {
+    inventory_api_images_add_images: {
         parameters: {
             query?: never;
             header?: never;
@@ -3009,7 +3517,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_delete_image: {
+    inventory_api_images_delete_image: {
         parameters: {
             query?: never;
             header?: never;
@@ -3031,7 +3539,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_move_image: {
+    inventory_api_images_move_image: {
         parameters: {
             query?: never;
             header?: never;
@@ -3057,7 +3565,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_release_reservation: {
+    inventory_api_reservations_release_reservation: {
         parameters: {
             query?: never;
             header?: never;
@@ -3079,7 +3587,7 @@ export interface operations {
             };
         };
     };
-    inventory_api_products_fulfill_reservation: {
+    inventory_api_reservations_fulfill_reservation: {
         parameters: {
             query?: never;
             header?: never;

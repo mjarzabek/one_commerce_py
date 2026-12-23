@@ -1,4 +1,4 @@
-"""Zamówienia (Rails: app/models/orders/*.rb). Logika - orders/services.py."""
+"""Zamówienia (Rails: app/models/orders/*.rb). Logika - orders/services/."""
 
 from typing import Literal, get_args
 
