@@ -1,11 +1,16 @@
 """Schematy produktów i wariantów: lista, karta, historia, akcje."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from ninja import Schema
-from pydantic import ConfigDict
+from ninja import Field, Schema
+from pydantic import BeforeValidator, ConfigDict, WithJsonSchema
+from pydantic_core import PydanticCustomError
 
+from core.schemas import BlankAsNone, OptionalId
+
+from ..models import Product
+from ..money import parse_money
 from .settings import Option, PriceGroupOption
 
 Text = str | int | float | None
@@ -55,16 +60,81 @@ class CreatedOut(Schema):
     id: int
 
 
-class BulkIn(Schema):
-    """Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy jako pola extra)."""
+# --- Parametry listy ----------------------------------------------------------------------------
 
-    model_config = ConfigDict(extra="allow")
+
+def _filter_text(value):
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
+def _filter_cents(value):
+    """Filtr ceny przyjmuje też zapis „1 299,90”, dlatego nie jest to MoneyIn."""
+    if value is None or value == "":
+        return None
+    cents = parse_money(value)
+    if cents is None:
+        raise PydanticCustomError("money", "Podaj kwotę, np. 99.90")
+    return cents
+
+
+def _digits_to_int(value):
+    """Literal nie zamienia tekstu z adresu („25”) na liczbę."""
+    return int(value) if isinstance(value, str) and value.isdecimal() else value
+
+
+FilterText = Annotated[str | None, BeforeValidator(_filter_text)]
+FilterCents = Annotated[
+    int | None,
+    BeforeValidator(_filter_cents),
+    WithJsonSchema({"anyOf": [{"type": "string", "example": "99.90"}, {"type": "null"}]}),
+]
+FilterNumber = Annotated[int | None, BlankAsNone]
+
+
+class ProductFilters(Schema):
+    """Które produkty. Produkt wariantowy pasuje, gdy pasuje on albo którykolwiek wariant."""
+
+    q: FilterText = None
+    sku: FilterText = None
+    ean: FilterText = None
+    price_min: FilterCents = None
+    price_max: FilterCents = None
+    stock_min: FilterNumber = None
+    stock_max: FilterNumber = None
+    status: Annotated[Product.Status | None, BlankAsNone] = None
+    kind: Annotated[Literal["simple", "variants"] | None, BlankAsNone] = None
+
+
+class ProductListing(ProductFilters):
+    """Które produkty i jak pokazane. Magazyn i grupa cenowa decydują, z czego liczone są „Stan” i „Cena”."""
+
+    catalog_id: OptionalId = None
+    warehouse_id: OptionalId = None
+    price_group_id: OptionalId = None
+    sort: Literal["id", "name", "sku", "price", "stock", "created_at"] = "name"
+    dir: Literal["asc", "desc"] = "asc"
+    per: Annotated[Literal[25, 50, 100], BeforeValidator(_digits_to_int)] = 50
+
+
+class ProductPageQuery(ProductListing):
+    page: int = Field(1, ge=1)
+
+
+class BulkIn(ProductListing):
+    """Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy).
+
+    Nieznane pole to błąd: pominięty filtr objąłby akcją więcej produktów, niż widać na liście."""
+
+    model_config = ConfigDict(extra="forbid")
 
     operation: str
     new_status: str | None = None
     ids: list[int] = []
     all: bool = False
     excluded_ids: list[int] = []
+
+
+# --- Edycja z listy -----------------------------------------------------------------------------
 
 
 class PriceIn(Schema):

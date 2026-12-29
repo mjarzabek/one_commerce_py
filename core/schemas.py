@@ -10,8 +10,11 @@ def _blank_to_none(value):
     return None if value == "" else value
 
 
+# Puste pole formularza albo parametr adresu ("") znaczy „brak”: `Annotated[int | None, BlankAsNone]`.
+BlankAsNone = BeforeValidator(_blank_to_none)
+
 # Id z selecta, gdzie "" znaczy „brak” (np. kategoria bez katalogu).
-OptionalId = Annotated[int | None, BeforeValidator(_blank_to_none)]
+OptionalId = Annotated[int | None, BlankAsNone]
 
 
 class MessageOut(Schema):

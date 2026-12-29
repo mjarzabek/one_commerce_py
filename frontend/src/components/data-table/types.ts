@@ -1,4 +1,4 @@
-// Schemat filtrów przysyłany z serwera (np. Inventory::ProductSearch::FILTERS).
+// Schemat filtrów przysyłany z serwera (np. filter_schema w inventory/selectors/product_list.py).
 // Nowy filtr po stronie serwera pojawia się w panelu i w chipach bez zmian we frontendzie.
 export type FilterSchema = {
   key: string

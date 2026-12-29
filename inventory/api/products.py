@@ -2,6 +2,7 @@
 
 from django.shortcuts import get_object_or_404
 from ninja import Router
+from pydantic import ValidationError
 
 from core.errors import ActionError, FormError
 from core.schemas import MessageOut, message
@@ -17,11 +18,19 @@ from ..schemas.products import (
     ProductFormOut,
     ProductIn,
     ProductListOut,
+    ProductPageQuery,
     SimpleProductCardOut,
     VariantProductCardOut,
 )
 from ..selectors.product_card import catalog_options, product_card, product_form
-from ..selectors.product_list import build_search, product_rows
+from ..selectors.product_list import (
+    ListContext,
+    filter_schema,
+    filter_values,
+    product_ids,
+    product_page,
+    product_rows,
+)
 from .common import get_catalog, get_product, products_auth, save_card
 
 router = Router(auth=products_auth, tags=["inventory: produkty"])
@@ -33,33 +42,33 @@ ALL_WAREHOUSES = "all"
 
 @router.get("/products", response=ProductListOut)
 def list_products(request):
-    """Lista produktów katalogu: wyszukiwanie, filtry (ProductSearch.FILTERS), sortowanie, strony."""
-    params = _restore_view(request)
-    catalog = get_catalog(request, params.get("catalog_id"))
-    search, warehouse, warehouses, groups = build_search(request.account, catalog, params)
-    group = search.price_group
-    _remember_view(request, catalog, search, warehouse, group)
-    records, pagination = search.page()
+    """Lista produktów katalogu: wyszukiwanie, filtry (ProductFilters), sortowanie, strony."""
+    query = _page_query(_restore_view(request))
+    catalog = get_catalog(request, query.catalog_id)
+    context = ListContext.build(request.account, catalog, query)
+    warehouse, warehouses, group = context.warehouse, context.warehouses, context.price_group
+    _remember_view(request, context, query)
+    records, pagination = product_page(context, query)
 
     return {
         "products": product_rows(request.account, records, warehouse, warehouses, group),
         "pagination": pagination,
-        "filterSchema": search.schema(),
-        "filters": search.param_values(),
+        "filterSchema": filter_schema(group.currency),
+        "filters": filter_values(query),
         "view": {
-            "q": search.query,
+            "q": query.q or "",
             "catalog_id": catalog.id,
             "warehouse_id": warehouse.id if warehouse else None,
             "price_group_id": group.id,
-            "sort": search.sort,
-            "dir": search.direction,
-            "per": search.per,
+            "sort": query.sort,
+            "dir": query.dir,
+            "per": query.per,
         },
         "catalogs": catalog_options(request.account),
         "catalog": {"id": catalog.id, "name": catalog.name},
         "warehouses": [{"id": w.id, "name": w.name, "strict_control": w.strict_control} for w in warehouses],
         "statuses": dict(Product.Status.choices),
-        "priceGroups": [{"id": g.id, "name": g.name, "currency": g.currency} for g in groups],
+        "priceGroups": [{"id": g.id, "name": g.name, "currency": g.currency} for g in context.price_groups],
     }
 
 
@@ -68,12 +77,13 @@ def bulk(request, payload: BulkIn):
     """Akcja na zaznaczonych produktach albo na wszystkich pasujących do wyszukiwania i filtrów.
     operation=delete | operation=status + new_status (`new_status`, nie `status` - `status` to filtr listy)."""
     if payload.all:
-        params = {k: v for k, v in (payload.model_extra or {}).items() if isinstance(v, str | int)}
-        params = {k: str(v) for k, v in params.items()}
-        catalog = get_catalog(request, params.get("catalog_id"))
-        search = build_search(request.account, catalog, params)[0]
+        if payload.catalog_id is None:
+            raise FormError({"catalog_id": ["Wybierz katalog"]})
+        context = ListContext.build(request.account, get_catalog(request, payload.catalog_id), payload)
+        if not context.matches(payload):
+            raise ActionError("Wybrany magazyn albo grupa cenowa nie należy już do katalogu. Odśwież listę.")
         excluded = set(payload.excluded_ids)
-        ids = [i for i in search.ids() if i not in excluded]
+        ids = [i for i in product_ids(context, payload) if i not in excluded]
     else:
         ids = payload.ids
     if not ids:
@@ -188,15 +198,24 @@ def _restore_view(request):
     return params
 
 
-def _remember_view(request, catalog, search, warehouse, group):
+def _page_query(params):
+    """Adres może być stary albo wpisany ręcznie, więc nieprawidłowe parametry pomijamy, zamiast zwracać błąd."""
+    try:
+        return ProductPageQuery.model_validate(params)
+    except ValidationError as error:
+        invalid = {e["loc"][0] for e in error.errors()}
+        return ProductPageQuery.model_validate({k: v for k, v in params.items() if k not in invalid})
+
+
+def _remember_view(request, context, query):
     # „Wszystkie magazyny” zapisujemy jawnie, żeby nie przywrócić wcześniej wybranego magazynu.
     request.session[_view_key(request)] = {
-        "catalog_id": catalog.id,
-        "warehouse_id": warehouse.id if warehouse else ALL_WAREHOUSES,
-        "price_group_id": group.id,
-        "sort": search.sort,
-        "dir": search.direction,
-        "per": search.per,
+        "catalog_id": context.catalog.id,
+        "warehouse_id": context.warehouse.id if context.warehouse else ALL_WAREHOUSES,
+        "price_group_id": context.price_group.id,
+        "sort": query.sort,
+        "dir": query.dir,
+        "per": query.per,
     }
 
 

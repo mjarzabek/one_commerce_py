@@ -150,7 +150,8 @@ def test_bulk_status_and_delete(panel_client, setup):
         panel_client, "post", f"{BASE}/products/bulk", {"operation": "status", "new_status": "draft", "ids": ids}
     )
     assert response.json()["message"] == "Zmieniono status 2 produkty na „Szkic”."
-    response = send(panel_client, "post", f"{BASE}/products/bulk", {"operation": "delete", "all": True, "q": ""})
+    payload = {"operation": "delete", "all": True, "catalog_id": setup["catalog"].id, "q": ""}
+    response = send(panel_client, "post", f"{BASE}/products/bulk", payload)
     assert response.json()["message"] == "Usunięto 2 produkty."
     assert not Product.objects.exists()
 

@@ -259,7 +259,7 @@ export interface paths {
         };
         /**
          * List Products
-         * @description Lista produktów katalogu: wyszukiwanie, filtry (ProductSearch.FILTERS), sortowanie, strony.
+         * @description Lista produktów katalogu: wyszukiwanie, filtry (ProductFilters), sortowanie, strony.
          */
         get: operations["inventory_api_products_list_products"];
         put?: never;
@@ -1472,9 +1472,52 @@ export interface components {
         };
         /**
          * BulkIn
-         * @description Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy jako pola extra).
+         * @description Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy).
+         *
+         *     Nieznane pole to błąd: pominięty filtr objąłby akcją więcej produktów, niż widać na liście.
          */
         BulkIn: {
+            /** Q */
+            q?: string | null;
+            /** Sku */
+            sku?: string | null;
+            /** Ean */
+            ean?: string | null;
+            /** Price Min */
+            price_min?: string | null;
+            /** Price Max */
+            price_max?: string | null;
+            /** Stock Min */
+            stock_min?: number | null;
+            /** Stock Max */
+            stock_max?: number | null;
+            status?: components["schemas"]["Status"] | null;
+            /** Kind */
+            kind?: ("simple" | "variants") | null;
+            /** Catalog Id */
+            catalog_id?: number | null;
+            /** Warehouse Id */
+            warehouse_id?: number | null;
+            /** Price Group Id */
+            price_group_id?: number | null;
+            /**
+             * Sort
+             * @default name
+             * @enum {string}
+             */
+            sort?: "id" | "name" | "sku" | "price" | "stock" | "created_at";
+            /**
+             * Dir
+             * @default asc
+             * @enum {string}
+             */
+            dir?: "asc" | "desc";
+            /**
+             * Per
+             * @default 50
+             * @enum {integer}
+             */
+            per?: 25 | 50 | 100;
             /** Operation */
             operation: string;
             /** New Status */
@@ -1494,9 +1537,12 @@ export interface components {
              * @default []
              */
             excluded_ids?: number[];
-        } & {
-            [key: string]: unknown;
         };
+        /**
+         * Status
+         * @enum {string}
+         */
+        Status: "draft" | "active";
         /** PriceIn */
         PriceIn: {
             /** Price Group Id */
