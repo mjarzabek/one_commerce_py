@@ -677,10 +677,7 @@ export interface paths {
         delete: operations["orders_api_settings_delete_field"];
         options?: never;
         head?: never;
-        /**
-         * Update Field
-         * @description Typu istniejącego pola nie zmieniamy - `kind` jest pomijany.
-         */
+        /** Update Field */
         patch: operations["orders_api_settings_update_field"];
         trace?: never;
     };
@@ -1154,6 +1151,18 @@ export interface components {
              */
             price_group_ids?: number[];
         };
+        /**
+         * CatalogUpdateIn
+         * @description Tylko zmieniane pola.
+         */
+        CatalogUpdateIn: {
+            /** Name */
+            name?: string;
+            /** Warehouse Ids */
+            warehouse_ids?: number[];
+            /** Price Group Ids */
+            price_group_ids?: number[];
+        };
         /** WarehouseRow */
         WarehouseRow: {
             /** Id */
@@ -1212,7 +1221,7 @@ export interface components {
             /** Sellable */
             sellable: number;
             /** Currencies */
-            currencies: string[];
+            currencies: ("PLN" | "EUR" | "CZK" | "USD" | "GBP")[];
         };
         /** PriceGroupIn */
         PriceGroupIn: {
@@ -1224,8 +1233,9 @@ export interface components {
             /**
              * Currency
              * @default PLN
+             * @enum {string}
              */
-            currency?: string;
+            currency?: "PLN" | "EUR" | "CZK" | "USD" | "GBP";
         };
         /**
          * PriceGroupUpdateIn
@@ -1235,7 +1245,7 @@ export interface components {
             /** Name */
             name?: string | null;
             /** Currency */
-            currency?: string | null;
+            currency?: ("PLN" | "EUR" | "CZK" | "USD" | "GBP") | null;
             /** Default */
             default?: boolean | null;
         };
@@ -1275,6 +1285,76 @@ export interface components {
             /** Parent Id */
             parent_id?: number | null;
         };
+        /**
+         * CategoryUpdateIn
+         * @description Tylko zmieniane pola; `catalog_id` = null - ogólna, `parent_id` = null - główna.
+         */
+        CategoryUpdateIn: {
+            /** Name */
+            name?: string;
+            /** Catalog Id */
+            catalog_id?: number | null;
+            /** Parent Id */
+            parent_id?: number | null;
+        };
+        /**
+         * ProductPageQuery
+         * @description Parametry z adresu. Adres może być stary albo wpisany ręcznie, więc nieprawidłowa wartość to nie błąd,
+         *     tylko wartość domyślna (akcje masowe - BulkIn - są ścisłe).
+         */
+        ProductPageQuery: {
+            /** Q */
+            q?: string | null;
+            /** Sku */
+            sku?: string | null;
+            /** Ean */
+            ean?: string | null;
+            /** Price Min */
+            price_min?: string | null;
+            /** Price Max */
+            price_max?: string | null;
+            /** Stock Min */
+            stock_min?: number | null;
+            /** Stock Max */
+            stock_max?: number | null;
+            status?: components["schemas"]["Status"] | null;
+            /** Kind */
+            kind?: ("simple" | "variants") | null;
+            /** Catalog Id */
+            catalog_id?: number | null;
+            /** Warehouse Id */
+            warehouse_id?: number | "all" | null;
+            /** Price Group Id */
+            price_group_id?: number | null;
+            /**
+             * Sort
+             * @default name
+             * @enum {string}
+             */
+            sort?: "id" | "name" | "sku" | "price" | "stock" | "created_at";
+            /**
+             * Dir
+             * @default asc
+             * @enum {string}
+             */
+            dir?: "asc" | "desc";
+            /**
+             * Per
+             * @default 50
+             * @enum {integer}
+             */
+            per?: 25 | 50 | 100;
+            /**
+             * Page
+             * @default 1
+             */
+            page?: number;
+        };
+        /**
+         * Status
+         * @enum {string}
+         */
+        Status: "draft" | "active";
         /**
          * ListViewOut
          * @description Sposób wyświetlania listy, z którym policzono odpowiedź.
@@ -1364,11 +1444,6 @@ export interface components {
             /** Variants */
             variants: components["schemas"]["VariantRowOut"][];
         };
-        /**
-         * Status
-         * @enum {string}
-         */
-        Status: "draft" | "active";
         /**
          * VariantRowOut
          * @description `price_min` i `price_max` - najniższa i najwyższa cena wariantów; przy jednym produkcie takie same.
@@ -2034,8 +2109,12 @@ export interface components {
              * @default
              */
             name?: string;
-            /** Color */
-            color?: string | null;
+            /**
+             * Color
+             * @default gray
+             * @enum {string}
+             */
+            color?: "gray" | "blue" | "sky" | "violet" | "pink" | "green" | "amber" | "orange" | "red";
             /** Status Group Id */
             status_group_id?: number | null;
         };
@@ -2061,6 +2140,21 @@ export interface components {
              * @default []
              */
             statuses?: number[];
+        };
+        /**
+         * StatusUpdateIn
+         * @description Tylko zmieniane pola; `status_group_id` = null - bez grupy.
+         */
+        StatusUpdateIn: {
+            /** Name */
+            name?: string;
+            /**
+             * Color
+             * @enum {string}
+             */
+            color?: "gray" | "blue" | "sky" | "violet" | "pink" | "green" | "amber" | "orange" | "red";
+            /** Status Group Id */
+            status_group_id?: number | null;
         };
         /** CustomFieldRowOut */
         CustomFieldRowOut: {
@@ -2090,8 +2184,11 @@ export interface components {
              * @default
              */
             name?: string;
-            /** Kind */
-            kind?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "number" | "select" | "date" | "boolean";
             /**
              * Options
              * @default
@@ -2105,6 +2202,16 @@ export interface components {
              * @default []
              */
             ids?: number[];
+        };
+        /**
+         * FieldUpdateIn
+         * @description Tylko zmieniane pola. Typu istniejącego pola nie zmieniamy.
+         */
+        FieldUpdateIn: {
+            /** Name */
+            name?: string;
+            /** Options */
+            options?: string;
         };
         /** OrderPageQuery */
         OrderPageQuery: {
@@ -2501,7 +2608,7 @@ export interface components {
         /** NotesIn */
         NotesIn: {
             /** Notes */
-            notes?: string | null;
+            notes: string | null;
         };
         /**
          * OrderListing
@@ -2565,7 +2672,10 @@ export interface components {
             paid: string;
             payment_method?: components["schemas"]["PaymentMethod"] | null;
         };
-        /** ShippingIn */
+        /**
+         * ShippingIn
+         * @description Tylko zmieniane pola; `method` = null usuwa sposób dostawy.
+         */
         ShippingIn: {
             /** Method */
             method?: string | null;
@@ -2573,26 +2683,29 @@ export interface components {
              * Price
              * @example 99.90
              */
-            price: string;
+            price?: string;
         };
-        /** AddressIn */
+        /**
+         * AddressIn
+         * @description Adres jest zapisywany w całości - pominięte pola adresu są czyszczone.
+         */
         AddressIn: {
             /**
              * Kind
              * @enum {string}
              */
             kind: "shipping" | "billing" | "pickup";
-            /**
-             * Address
-             * @default {}
-             */
-            address?: {
+            /** Address */
+            address: {
                 [key: string]: string | null;
             };
             /** Wants Invoice */
             wants_invoice?: boolean | null;
         };
-        /** CustomerIn */
+        /**
+         * CustomerIn
+         * @description Tylko zmieniane pola; null czyści pole.
+         */
         CustomerIn: {
             /** Name */
             name?: string | null;
@@ -2699,8 +2812,11 @@ export interface components {
             members: components["schemas"]["MemberOut"][];
             status_tree: components["schemas"]["StatusTreeOut"];
         };
-        /** MemberIn */
-        MemberIn: {
+        /**
+         * MemberCreateIn
+         * @description `all_*`: true - bez ograniczeń, false - tylko zaznaczone. Wymagane, żeby pełny dostęp był zawsze świadomy.
+         */
+        MemberCreateIn: {
             /**
              * Name
              * @default
@@ -2716,25 +2832,43 @@ export interface components {
              * @default
              */
             password?: string;
-            /**
-             * All Sections
-             * @default true
-             */
-            all_sections?: boolean;
+            /** All Sections */
+            all_sections: boolean;
             /**
              * Allowed Sections
              * @default []
              */
-            allowed_sections?: string[];
-            /**
-             * All Statuses
-             * @default true
-             */
-            all_statuses?: boolean;
+            allowed_sections?: ("orders" | "orders_settings" | "inventory" | "inventory_settings" | "live" | "multichannel" | "chat")[];
+            /** All Statuses */
+            all_statuses: boolean;
             /**
              * Allowed Status Ids
              * @default []
              */
+            allowed_status_ids?: number[];
+        };
+        /**
+         * MemberUpdateIn
+         * @description Tylko zmieniane pola. Sama lista `allowed_*` ogranicza dostęp do zaznaczonych; puste hasło - bez zmiany.
+         *     Pole można pominąć, ale nie wysłać null - stąd typy bez `| None`.
+         */
+        MemberUpdateIn: {
+            /** Name */
+            name?: string;
+            /** Email Address */
+            email_address?: string;
+            /**
+             * Password
+             * @default
+             */
+            password?: string;
+            /** All Sections */
+            all_sections?: boolean;
+            /** Allowed Sections */
+            allowed_sections?: ("orders" | "orders_settings" | "inventory" | "inventory_settings" | "live" | "multichannel" | "chat")[];
+            /** All Statuses */
+            all_statuses?: boolean;
+            /** Allowed Status Ids */
             allowed_status_ids?: number[];
         };
     };
@@ -2947,7 +3081,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CatalogIn"];
+                "application/json": components["schemas"]["CatalogUpdateIn"];
             };
         };
         responses: {
@@ -3217,7 +3351,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CategoryIn"];
+                "application/json": components["schemas"]["CategoryUpdateIn"];
             };
         };
         responses: {
@@ -3234,7 +3368,24 @@ export interface operations {
     };
     inventory_api_products_list_products: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+                sku?: string | null;
+                ean?: string | null;
+                price_min?: string | null;
+                price_max?: string | null;
+                stock_min?: number | null;
+                stock_max?: number | null;
+                status?: components["schemas"]["Status"] | null;
+                kind?: ("simple" | "variants") | null;
+                catalog_id?: number | null;
+                warehouse_id?: number | "all" | null;
+                price_group_id?: number | null;
+                sort?: "id" | "name" | "sku" | "price" | "stock" | "created_at";
+                dir?: "asc" | "desc";
+                per?: 25 | 50 | 100;
+                page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3798,7 +3949,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StatusIn"];
+                "application/json": components["schemas"]["StatusUpdateIn"];
             };
         };
         responses: {
@@ -4004,7 +4155,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FieldIn"];
+                "application/json": components["schemas"]["FieldUpdateIn"];
             };
         };
         responses: {
@@ -4502,7 +4653,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MemberIn"];
+                "application/json": components["schemas"]["MemberCreateIn"];
             };
         };
         responses: {
@@ -4548,7 +4699,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MemberIn"];
+                "application/json": components["schemas"]["MemberUpdateIn"];
             };
         };
         responses: {

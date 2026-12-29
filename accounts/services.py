@@ -67,10 +67,6 @@ def _member_errors(account, user, membership, *, password, password_required):
             validate_password(password or "", user)
         except ValidationError as error:
             errors["password"] = error.messages
-    if membership.allowed_sections is not None:
-        unknown = [s for s in membership.allowed_sections if s not in Membership.SECTIONS]
-        if unknown:
-            errors["allowed_sections"] = ["Zawierają nieznaną zakładkę"]
     if membership.allowed_status_ids is not None:
         ids = {int(i) for i in membership.allowed_status_ids}
         if len(Status.objects.filter(account=account, pk__in=ids)) != len(ids):
@@ -108,14 +104,21 @@ def add_member(account, *, name, email_address, password, allowed_sections=None,
     return membership
 
 
-def update_member(membership, *, name, email_address, password=None, allowed_sections=None, allowed_status_ids=None):
-    """Dane i uprawnienia osoby. Puste hasło - bez zmiany; nowe hasło wylogowuje osobę ze wszystkich sesji
-    (Django unieważnia sesje po zmianie hasła). Uprawnień właściciela nie da się ograniczyć (model je czyści)."""
+def update_member(membership, *, password=None, **changes):
+    """Dane i uprawnienia osoby. Zmienia tylko podane pola: `name`, `email_address`, `allowed_sections`,
+    `allowed_status_ids` (`allowed_*` = None - bez ograniczeń).
+    Puste hasło - bez zmiany; nowe hasło wylogowuje osobę ze wszystkich sesji (Django unieważnia
+    sesje po zmianie hasła). Uprawnień właściciela nie da się ograniczyć (model je czyści)."""
     user = membership.user
-    user.name = (name or "").strip()
-    user.email_address = UserManager.normalize_email_address(email_address)
-    membership.allowed_sections = allowed_sections
-    membership.allowed_status_ids = _without_deleted_statuses(membership, allowed_status_ids)
+    if "name" in changes:
+        user.name = changes["name"].strip()
+    if "email_address" in changes:
+        user.email_address = UserManager.normalize_email_address(changes["email_address"])
+    if "allowed_sections" in changes:
+        membership.allowed_sections = changes["allowed_sections"]
+    # Także bez zmiany uprawnień - zapisana lista może zawierać usunięte już statusy.
+    status_ids = changes.get("allowed_status_ids", membership.allowed_status_ids)
+    membership.allowed_status_ids = _without_deleted_statuses(membership, status_ids)
     errors = _member_errors(membership.account, user, membership, password=password, password_required=False)
     if errors:
         raise FormError(errors)

@@ -107,7 +107,12 @@ def update_payment(request, order_id: int, payload: PaymentIn):
 @router.patch("/{int:order_id}/shipping", response=OrderDetailOut)
 def update_shipping(request, order_id: int, payload: ShippingIn):
     order = get_order(request, order_id)
-    services.update_shipping(order, method=payload.method, price_cents=payload.price)
+    sent = payload.model_fields_set
+    services.update_shipping(
+        order,
+        method=payload.method if "method" in sent else order.shipping_method,
+        price_cents=payload.price if "price" in sent else order.shipping_cents,
+    )
     return get_order(request, order_id)
 
 
@@ -121,7 +126,7 @@ def update_address(request, order_id: int, payload: AddressIn):
 
 @router.patch("/{int:order_id}/customer", response=OrderDetailOut)
 def update_customer(request, order_id: int, payload: CustomerIn):
-    services.update_customer(get_order(request, order_id), **payload.dict())
+    services.update_customer(get_order(request, order_id), **payload.dict(exclude_unset=True))
     return get_order(request, order_id)
 
 

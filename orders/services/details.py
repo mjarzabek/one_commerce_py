@@ -62,18 +62,19 @@ def update_address(order, kind, attrs, *, wants_invoice=None):
     return order
 
 
-def update_customer(order, *, name, email, phone):
-    """Dane kontaktowe klienta w zamówieniu (migawka - karta klienta się nie zmienia)."""
-    email = (email or "").strip() or None
+def update_customer(order, **changes):
+    """Dane kontaktowe klienta w zamówieniu (migawka - karta klienta się nie zmienia).
+    Zmienia tylko podane pola: `name`, `email`, `phone`; puste czyści pole."""
+    changes = {key: (value or "").strip() or None for key, value in changes.items()}
+    email = changes.get("email")
     if email:
         try:
             validate_email(email)
         except ValidationError as error:
             raise FormError({"email": ["Nieprawidłowy adres e-mail"]}) from error
-    order.customer_name = (name or "").strip() or None
-    order.customer_email = email
-    order.customer_phone = (phone or "").strip() or None
-    order.save(update_fields=["customer_name", "customer_email", "customer_phone"])
+    for key, value in changes.items():
+        setattr(order, f"customer_{key}", value)
+    order.save(update_fields=[f"customer_{key}" for key in changes])
     return order
 
 

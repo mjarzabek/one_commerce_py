@@ -68,5 +68,42 @@ def test_member_with_deleted_status_can_be_saved(panel_client, account):
 
 @pytest.mark.parametrize("password", ["", "krotkie", "password123", "8374650192", "piotr@example.com"])
 def test_weak_password_is_rejected(panel_client, password):
-    payload = {"name": "Piotr", "email_address": "piotr@example.com", "password": password}
+    payload = {
+        "name": "Piotr",
+        "email_address": "piotr@example.com",
+        "password": password,
+        "all_sections": True,
+        "all_statuses": True,
+    }
     assert set(send(panel_client, "post", URL, payload).json()["errors"]) == {"password"}
+
+
+def test_full_access_must_be_explicit(panel_client):
+    payload = {"name": "Piotr", "email_address": "piotr@example.com", "password": GOOD_PASSWORD}
+    assert set(send(panel_client, "post", URL, payload).json()["errors"]) == {"all_sections", "all_statuses"}
+    assert not User.objects.filter(email_address="piotr@example.com").exists()
+
+
+def test_update_keeps_omitted_fields(panel_client, account):
+    status = Status.objects.filter(account=account)[0]
+    membership = MembershipFactory(account=account, allowed_sections=["orders"], allowed_status_ids=[status.id])
+    url = f"{URL}/{membership.id}"
+    email = membership.user.email_address
+
+    data = send(panel_client, "patch", url, {"name": "Nowe Imię"}).json()
+    assert (data["name"], data["email_address"]) == ("Nowe Imię", email)
+    assert (data["allowed_sections"], data["allowed_status_ids"]) == (["orders"], [status.id])
+
+    data = send(panel_client, "patch", url, {"all_sections": True}).json()
+    assert (data["allowed_sections"], data["allowed_status_ids"]) == (None, [status.id])
+    # Sama lista ogranicza dostęp; `all_sections: false` bez listy nie mówi, co zostawić.
+    assert send(panel_client, "patch", url, {"allowed_sections": ["inventory"]}).json()["allowed_sections"] == [
+        "inventory"
+    ]
+    assert set(send(panel_client, "patch", url, {"all_sections": False}).json()["errors"]) == {"allowed_sections"}
+
+
+def test_unknown_section_is_rejected(panel_client, account):
+    membership = MembershipFactory(account=account, allowed_sections=["orders"])
+    response = send(panel_client, "patch", f"{URL}/{membership.id}", {"allowed_sections": ["x"]})
+    assert response.json()["errors"] == {"allowed_sections": ["Zawierają nieznaną zakładkę"]}

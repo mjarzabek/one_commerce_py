@@ -1,10 +1,14 @@
 """Schematy ustawień produktów: źródła, katalogi, magazyny, grupy cenowe, kategorie."""
 
-from typing import Literal
+from typing import Annotated
 
 from ninja import Field, Schema
 
-from core.schemas import OptionalId
+from core.schemas import OptionalId, error_message
+
+from ..models import Currency, SourceKey
+
+CurrencyIn = Annotated[Currency, error_message("Nieobsługiwana waluta")]
 
 
 class Option(Schema):
@@ -26,7 +30,7 @@ class GeneralOut(Schema):
 
 
 class SourceIn(Schema):
-    source: Literal["live", "ecommerce", "manual"]
+    source: SourceKey
     enabled: bool | None = None
     warehouse_id: OptionalId = None
 
@@ -66,6 +70,14 @@ class CatalogIn(Schema):
     price_group_ids: list[int] = []
 
 
+class CatalogUpdateIn(Schema):
+    """Tylko zmieniane pola."""
+
+    name: str = Field(None)  # pyright: ignore[reportAssignmentType]
+    warehouse_ids: list[int] = Field(None)  # pyright: ignore[reportAssignmentType]
+    price_group_ids: list[int] = Field(None)  # pyright: ignore[reportAssignmentType]
+
+
 # --- Magazyny -----------------------------------------------------------------------------------
 
 
@@ -103,19 +115,19 @@ class PriceGroupRow(Schema):
 class PriceGroupsOut(Schema):
     price_groups: list[PriceGroupRow]
     sellable: int
-    currencies: list[str]
+    currencies: list[Currency]
 
 
 class PriceGroupIn(Schema):
     name: str = ""
-    currency: str = "PLN"
+    currency: CurrencyIn = "PLN"
 
 
 class PriceGroupUpdateIn(Schema):
     """PATCH: `default=true` (ustaw jako domyślną) albo nazwa i waluta."""
 
     name: str | None = None
-    currency: str | None = None
+    currency: CurrencyIn | None = None
     default: bool | None = None
 
 
@@ -139,5 +151,13 @@ class CategoriesOut(Schema):
 
 class CategoryIn(Schema):
     name: str = ""
+    catalog_id: OptionalId = None
+    parent_id: OptionalId = None
+
+
+class CategoryUpdateIn(Schema):
+    """Tylko zmieniane pola; `catalog_id` = null - ogólna, `parent_id` = null - główna."""
+
+    name: str = Field(None)  # pyright: ignore[reportAssignmentType]
     catalog_id: OptionalId = None
     parent_id: OptionalId = None

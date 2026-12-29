@@ -263,3 +263,44 @@ def test_settings(panel_client, account):
     assert response.json()["errors"] == {"options": ["Podaj co najmniej jedną wartość listy"]}
     send(panel_client, "post", f"{url}/fields", {"name": "Priorytet", "kind": "select", "options": "A\nB\n"})
     assert panel_client.get(f"{url}/fields").json()["fields"][0]["options"] == ["A", "B"]
+
+
+def test_settings_update_keeps_omitted_fields(panel_client, account):
+    url = f"{BASE}/settings"
+    status = Status.objects.get(account=account, name="Wysłane")
+    data = send(panel_client, "patch", f"{url}/statuses/{status.id}", {"name": "Nadane"}).json()
+    assert (data["name"], data["color"], data["status_group_id"]) == ("Nadane", "sky", status.status_group_id)
+    # Formularz wysyła "" dla statusu bez grupy.
+    data = send(panel_client, "patch", f"{url}/statuses/{status.id}", {"status_group_id": ""}).json()
+    assert (data["name"], data["color"], data["status_group_id"]) == ("Nadane", "sky", None)
+    assert send(panel_client, "post", f"{url}/statuses", {"name": "Luzem", "status_group_id": ""}).status_code == 200
+    response = send(panel_client, "patch", f"{url}/statuses/{status.id}", {"color": "x"})
+    assert response.json()["errors"] == {"color": ["Nieznany kolor"]}
+
+    field = services.create_custom_field(account, name="Priorytet", kind="select", options=["A", "B"])
+    data = send(panel_client, "patch", f"{url}/fields/{field.id}", {"name": "Pilność"}).json()
+    assert (data["name"], data["options"]) == ("Pilność", ["A", "B"])
+    data = send(panel_client, "patch", f"{url}/fields/{field.id}", {"options": "C"}).json()
+    assert (data["name"], data["options"]) == ("Pilność", ["C"])
+    response = send(panel_client, "post", f"{url}/fields", {"name": "X", "kind": "x"})
+    assert response.json()["errors"] == {"kind": ["Wybierz typ pola"]}
+
+
+def test_order_update_keeps_omitted_fields(panel_client, order):
+    def patch(path, data):
+        return send(panel_client, "patch", f"{BASE}/{order.id}{path}", data)
+
+    patch("/customer", {"name": "Anna", "email": "a@example.com", "phone": "600100200"})
+    data = patch("/customer", {"phone": None}).json()
+    assert (data["customer_name"], data["customer_email"], data["customer_phone"]) == ("Anna", "a@example.com", None)
+
+    patch("/shipping", {"method": "DPD", "price": "9.99"})
+    data = patch("/shipping", {"price": "5.00"}).json()
+    assert (data["shipping_method"], data["shipping_price"]) == ("DPD", "5.00")
+    data = patch("/shipping", {"method": "InPost"}).json()
+    assert (data["shipping_method"], data["shipping_price"]) == ("InPost", "5.00")
+
+    patch("", {"notes": "pilne"})
+    assert patch("", {}).status_code == 422
+    assert patch("/address", {"kind": "pickup"}).status_code == 422
+    assert panel_client.get(f"{BASE}/{order.id}").json()["notes"] == "pilne"

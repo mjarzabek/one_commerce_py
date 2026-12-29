@@ -322,3 +322,17 @@ def test_counters_are_not_multiplied(panel_client, account, setup):
     assert [c["products"] for c in panel_client.get(f"{BASE}/catalogs").json()["catalogs"]] == [2]
     assert [w["units"] for w in panel_client.get(f"{BASE}/warehouses").json()["warehouses"]] == [6, 6]
     assert [g["priced"] for g in panel_client.get(f"{BASE}/prices").json()["price_groups"]] == [2, 0]
+
+
+def test_catalog_and_category_update_keep_omitted_fields(panel_client, account, setup):
+    catalog, warehouse, group = setup["catalog"], setup["warehouse"], setup["group"]
+    data = patch(panel_client, f"{BASE}/catalogs/{catalog.id}", {"name": "Główny"}).json()
+    assert (data["name"], data["warehouse_ids"], data["price_group_ids"]) == ("Główny", [warehouse.id], [group.id])
+
+    parent = services.save_category(account, None, name="Odzież", catalog=None, parent=None)
+    category = services.save_category(account, None, name="Buty", catalog=catalog, parent=parent)
+    url = f"{BASE}/categories/{category.id}"
+    data = patch(panel_client, url, {"name": "Obuwie"}).json()
+    assert (data["name"], data["catalog_id"], data["parent_id"]) == ("Obuwie", catalog.id, parent.id)
+    data = patch(panel_client, url, {"parent_id": ""}).json()
+    assert (data["name"], data["catalog_id"], data["parent_id"]) == ("Obuwie", catalog.id, None)

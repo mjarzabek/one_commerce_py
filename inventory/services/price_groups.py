@@ -2,7 +2,7 @@
 
 from django.db import transaction
 
-from core.errors import ActionError, FormError
+from core.errors import ActionError
 from core.names import clean_name, save_unique
 from core.ordering import next_position
 
@@ -14,7 +14,7 @@ def create_price_group(account, name, currency):
     group = PriceGroup(
         account=account,
         name=clean_name(name),
-        currency=_clean_currency(currency),
+        currency=currency,
         position=next_position(config.price_groups(account)),
     )
     save_unique(group)
@@ -26,7 +26,7 @@ def update_price_group(group, *, name=None, currency=None):
     if name is not None:
         group.name = clean_name(name)
     if currency is not None:
-        group.currency = _clean_currency(currency)
+        group.currency = currency
     save_unique(group)
 
 
@@ -46,9 +46,3 @@ def delete_price_group(group):
     if only_in:
         raise ActionError(f"To jedyna grupa cenowa katalogu „{'”, „'.join(only_in)}” - najpierw zaznacz tam inną.")
     group.delete()
-
-
-def _clean_currency(currency):
-    if currency not in PriceGroup.CURRENCIES:
-        raise FormError({"currency": ["Nieobsługiwana waluta"]})
-    return currency

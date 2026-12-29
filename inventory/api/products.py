@@ -1,8 +1,7 @@
 """Lista i karta produktu."""
 
 from django.shortcuts import get_object_or_404
-from ninja import Router, Status
-from pydantic import ValidationError
+from ninja import Query, Router, Status
 
 from core.errors import ActionError, FormError
 
@@ -34,9 +33,9 @@ ALL_WAREHOUSES = "all"
 
 
 @router.get("/products", response=ProductListOut)
-def list_products(request):
+def list_products(request, query: Query[ProductPageQuery]):
     """Lista produktów katalogu: wyszukiwanie, filtry (ProductFilters), sortowanie, strony."""
-    query = _page_query(_restore_view(request))
+    query = _restore_view(request, query)
     catalog = get_catalog(request, query.catalog_id)
     context = ListContext.build(request.account, catalog, query)
     warehouse, group = context.warehouse, context.price_group
@@ -154,31 +153,20 @@ def _view_key(request):
     return f"inventory_products_view_{request.account.id}"
 
 
-def _restore_view(request):
+def _restore_view(request, query: ProductPageQuery):
     """Parametry widoku, których nie ma w adresie, bierzemy z zapamiętanego widoku. Adres ma pierwszeństwo."""
-    params = {k: v for k, v in request.GET.items()}
     saved = request.session.get(_view_key(request))
     if not isinstance(saved, dict):
-        return params
+        return query
     saved = {k: v for k, v in saved.items() if k in VIEW_KEYS}
     if not selectors.catalogs(request.account).filter(pk=saved.get("catalog_id")).exists():
         saved.pop("catalog_id", None)
     # Magazyn i grupa cenowa należą do katalogu - po przejściu do innego katalogu zostają domyślne.
-    if params.get("catalog_id") and str(params["catalog_id"]) != str(saved.get("catalog_id")):
+    if query.catalog_id and query.catalog_id != saved.get("catalog_id"):
         saved.pop("warehouse_id", None)
         saved.pop("price_group_id", None)
-    for key, value in saved.items():
-        params.setdefault(key, str(value))
-    return params
-
-
-def _page_query(params):
-    """Adres może być stary albo wpisany ręcznie, więc nieprawidłowe parametry pomijamy, zamiast zwracać błąd."""
-    try:
-        return ProductPageQuery.model_validate(params)
-    except ValidationError as error:
-        invalid = {e["loc"][0] for e in error.errors()}
-        return ProductPageQuery.model_validate({k: v for k, v in params.items() if k not in invalid})
+    view = ProductPageQuery.model_validate(saved)  # sesja mogła powstać w starszej wersji aplikacji
+    return query.model_copy(update={k: getattr(view, k) for k in saved if k not in query.model_fields_set})
 
 
 def _remember_view(request, context, query):
