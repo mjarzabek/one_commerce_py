@@ -158,7 +158,7 @@ export function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
             {coreNav.map((item) => (
-              <NavItem key={item.href} item={item} locked={!modules?.ordersPanel} />
+              <NavItem key={item.href} item={item} locked={!modules?.orders_panel} />
             ))}
           </SidebarMenu>
         </SidebarGroup>

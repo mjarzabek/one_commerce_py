@@ -18,6 +18,7 @@ export function NameDialog({
   title,
   description,
   action: url,
+  success,
   method = "post",
   initial,
   submitLabel = "Zapisz",
@@ -29,6 +30,7 @@ export function NameDialog({
   title: string
   description?: string
   action: string
+  success: string | ((saved: { name: string }) => string)
   method?: "post" | "patch"
   initial: Values & { name: string }
   submitLabel?: string
@@ -53,7 +55,7 @@ export function NameDialog({
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    void action.run(method, url, data, { onSuccess: () => setOpen(false) })
+    void action.run<{ name: string }>(method, url, data, { success, onSuccess: () => setOpen(false) })
   }
 
   return (

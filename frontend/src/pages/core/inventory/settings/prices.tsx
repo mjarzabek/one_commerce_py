@@ -5,6 +5,7 @@ import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { FullBleed, fullBleedTabsClass } from "@/components/full-bleed"
 import { InventorySettingsTabs } from "@/components/inventory/inventory-tabs"
 import { NameDialog } from "@/components/inventory/name-dialog"
+import type { PriceGroupRow } from "@/components/inventory/types"
 import { OptionSelect } from "@/components/option-select"
 import { DefaultStar } from "@/components/default-star"
 import { PageBar } from "@/components/page-bar"
@@ -19,16 +20,15 @@ import { useAction } from "@/lib/actions"
 import { withPageData } from "@/lib/page-data"
 
 type Props = {
-  priceGroups: { id: number; name: string; currency: string; default: boolean; priced: number; catalogs: { id: number; name: string }[] }[]
+  price_groups: PriceGroupRow[]
   sellable: number
   currencies: string[]
 }
 
-type Group = Props["priceGroups"][number]
 type CurrencyField = (form: { data: Record<string, unknown>; setData: (key: string, value: string) => void }) => React.ReactNode
 
 // Akcje wiersza grupy cenowej (⋯): ustawienie jako domyślnej, edycja i usunięcie.
-function PriceGroupActions({ group, currencyField }: { group: Group; currencyField: CurrencyField }) {
+function PriceGroupActions({ group, currencyField }: { group: PriceGroupRow; currencyField: CurrencyField }) {
   const action = useAction()
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
   const close = (open: boolean) => !open && setDialog(null)
@@ -41,7 +41,7 @@ function PriceGroupActions({ group, currencyField }: { group: Group; currencyFie
             label: "Ustaw jako domyślną",
             icon: StarIcon,
             hidden: group.default,
-            onSelect: () => void action.run("patch", `/inventory/settings/prices/${group.id}`, { default: true }),
+            onSelect: () => void action.run("patch", `/inventory/settings/prices/${group.id}`, { default: true }, { success: "Ustawiono domyślną grupę cenową." }),
           },
           { label: "Edytuj", icon: PencilIcon, onSelect: () => setDialog("edit") },
           { label: "Usuń", icon: Trash2Icon, destructive: true, disabled: group.default, onSelect: () => setDialog("delete") },
@@ -52,6 +52,7 @@ function PriceGroupActions({ group, currencyField }: { group: Group; currencyFie
         onOpenChange={close}
         title="Edytuj grupę cenową"
         action={`/inventory/settings/prices/${group.id}`}
+        success="Zapisano grupę cenową."
         method="patch"
         initial={{ name: group.name, currency: group.currency }}
       >
@@ -63,12 +64,13 @@ function PriceGroupActions({ group, currencyField }: { group: Group; currencyFie
         title={`Usunąć grupę „${group.name}”?`}
         description="Usuwa grupę razem ze wszystkimi cenami produktów w tej grupie."
         url={`/inventory/settings/prices/${group.id}`}
+        success={`Usunięto grupę cenową „${group.name}”.`}
       />
     </>
   )
 }
 
-function InventorySettingsPrices({ priceGroups, sellable, currencies }: Props) {
+function InventorySettingsPrices({ price_groups: priceGroups, sellable, currencies }: Props) {
   const currencyField = ({ data, setData }: { data: Record<string, unknown>; setData: (key: string, value: string) => void }) => (
     <Field>
       <FieldLabel htmlFor="currency">Waluta</FieldLabel>
@@ -91,6 +93,7 @@ function InventorySettingsPrices({ priceGroups, sellable, currencies }: Props) {
             title="Nowa grupa cenowa"
             description="Po dodaniu zaznacz ją w katalogach, które mają z niej korzystać."
             action="/inventory/settings/prices"
+            success="Dodano grupę cenową."
             initial={{ name: "", currency: "PLN" }}
             submitLabel="Dodaj grupę"
             trigger={

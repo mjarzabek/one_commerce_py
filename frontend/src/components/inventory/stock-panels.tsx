@@ -11,6 +11,7 @@ import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
 type Reservation = ProductActivity["reservations"][number]
@@ -36,6 +37,7 @@ function ReservationActions({ reservation }: { reservation: Reservation }) {
         confirmLabel="Zrealizuj"
         confirmIcon={CheckCheckIcon}
         url={`/inventory/reservations/${reservation.id}/fulfill`}
+        success="Zrealizowano rezerwację."
       />
       <ConfirmAction
         open={dialog === "release"}
@@ -46,6 +48,7 @@ function ReservationActions({ reservation }: { reservation: Reservation }) {
         confirmIcon={UnlockIcon}
         destructive
         url={`/inventory/reservations/${reservation.id}/release`}
+        success="Zwolniono rezerwację."
       />
     </>
   )
@@ -243,8 +246,16 @@ function MovementsTable({ movements }: { movements: ProductActivity["movements"]
   )
 }
 
+// Ustawienie ceny (wcześniej jej nie było), podwyżka albo obniżka. Usunięcie ceny pokazujemy jako spadek do zera.
+function PriceChange({ before, after, currency }: ProductActivity["price_changes"][number]) {
+  const next = after ?? "0.00"
+  // Różnica liczona tylko po to, żeby wybrać strzałkę.
+  const direction = before === null ? null : Number(next) > Number(before) ? "up" : "down"
+  return <ValueChange direction={direction} before={before && formatMoney(before, currency)} after={formatMoney(next, currency)} />
+}
+
 // Zmiany cen - w której grupie, z ilu na ile i kto.
-function PriceChangesTable({ changes }: { changes: ProductActivity["priceChanges"] }) {
+function PriceChangesTable({ changes }: { changes: ProductActivity["price_changes"] }) {
   const withProduct = changes.some((c) => c.product)
   return (
     <Table>
@@ -265,9 +276,9 @@ function PriceChangesTable({ changes }: { changes: ProductActivity["priceChanges
             <TableRow key={change.id}>
               <TableCell className="text-muted-foreground pl-6">{formatDate(change.created_at)}</TableCell>
               {withProduct && <TableCell className="font-medium">{change.product}</TableCell>}
-              <TableCell>{change.priceGroup}</TableCell>
+              <TableCell>{change.price_group}</TableCell>
               <TableCell>
-                <ValueChange direction={change.direction} before={change.before} after={change.after} />
+                <PriceChange {...change} />
               </TableCell>
               <TableCell className="text-muted-foreground pr-6">{change.user ?? "system"}</TableCell>
             </TableRow>
@@ -286,7 +297,7 @@ const HISTORY_VIEWS = [
 // Zakładka „Historia”: przełącznik Stany | Ceny (ostatnie wpisy).
 export function HistoryPanel({ activity }: { activity: ProductActivity }) {
   const [view, setView] = useState<(typeof HISTORY_VIEWS)[number]["value"]>("stock")
-  const count = view === "stock" ? activity.movements.length : activity.priceChanges.length
+  const count = view === "stock" ? activity.movements.length : activity.price_changes.length
 
   return (
     <Card className="gap-0 pb-0">
@@ -310,7 +321,7 @@ export function HistoryPanel({ activity }: { activity: ProductActivity }) {
         </CardAction>
       </CardHeader>
       <div className="overflow-x-auto">
-        {view === "stock" ? <MovementsTable movements={activity.movements} /> : <PriceChangesTable changes={activity.priceChanges} />}
+        {view === "stock" ? <MovementsTable movements={activity.movements} /> : <PriceChangesTable changes={activity.price_changes} />}
       </div>
       {count >= activity.limit && <p className="text-muted-foreground border-t px-6 py-2 text-xs">Pokazano {activity.limit} ostatnich zmian.</p>}
     </Card>

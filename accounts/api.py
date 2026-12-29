@@ -1,4 +1,4 @@
-"""Logowanie do panelu (Rails: SessionsController + inertia_share z InertiaController).
+"""Logowanie do panelu.
 
 Przepływ we frontendzie:
   1. GET  /api/auth/csrf   - ustawia ciasteczko `csrftoken` (wysyłamy je potem w nagłówku X-CSRFToken)
@@ -44,7 +44,7 @@ def me_payload(request):
 @router.get("/csrf", auth=None, response=CsrfOut)
 @decorate_view(ensure_csrf_cookie)
 def csrf(request):
-    return {"csrfToken": get_token(request)}
+    return {"csrf_token": get_token(request)}
 
 
 @router.post("/login", auth=None, response=MeOut, throttle=[AnonRateThrottle("10/3m")])

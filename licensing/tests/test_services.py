@@ -8,7 +8,7 @@ from licensing.models import ModuleLicense
 
 
 def test_no_modules(account):
-    assert licensing.summary(account) == {"enabled": [], "ordersPanel": False, "bundle": None}
+    assert licensing.summary(account) == {"enabled": [], "orders_panel": False, "bundle": None}
     assert licensing.summary(None)["enabled"] == []
 
 
@@ -16,7 +16,7 @@ def test_bundle(account):
     licensing.grant_bundle(account, "one")
     assert licensing.summary(account) == {
         "enabled": ["live", "multichannel", "chat"],
-        "ordersPanel": True,
+        "orders_panel": True,
         "bundle": "one",
     }
 

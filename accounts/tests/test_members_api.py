@@ -1,4 +1,4 @@
-"""Ustawienia › Użytkownicy (Rails: spec/requests/accounts/members_spec.rb)."""
+"""Ustawienia › Użytkownicy."""
 
 import pytest
 
@@ -47,7 +47,7 @@ def test_add_update_remove_member(panel_client, account):
     assert [m["role"] for m in data["members"]] == ["owner", "member"]
     owner_id = data["members"][0]["id"]
     assert send(panel_client, "delete", f"{URL}/{owner_id}").status_code == 409
-    assert send(panel_client, "delete", f"{URL}/{membership.id}").status_code == 200
+    assert send(panel_client, "delete", f"{URL}/{membership.id}").status_code == 204
     assert not User.objects.filter(email_address="piotr@example.com").exists()
 
 

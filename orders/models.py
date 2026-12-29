@@ -61,13 +61,7 @@ class CustomField(TimestampedModel):
     """Pole dodatkowe zamówienia, np. „Priorytet” (lista), „Prezent” (tak/nie). Wartości są w
     `Order.custom_fields` pod kluczem id pola. Typu nie zmieniamy po utworzeniu."""
 
-    KINDS: dict[FieldKind, str] = {
-        "text": "Tekst",
-        "number": "Liczba",
-        "select": "Lista",
-        "date": "Data",
-        "boolean": "Tak / nie",
-    }
+    KINDS: tuple[FieldKind, ...] = get_args(FieldKind)
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     name = models.CharField(max_length=255)

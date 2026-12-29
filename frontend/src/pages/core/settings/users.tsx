@@ -1,4 +1,6 @@
 import { Head } from "@/components/head"
+import type { components } from "@/lib/api-schema"
+import { SECTION_LABELS } from "@/lib/modules"
 import { withPageData } from "@/lib/page-data"
 import { useAction } from "@/lib/actions"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
@@ -20,41 +22,30 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import type { SectionKey } from "@/types"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-type Section = { key: string; label: string }
-
+type MembersPage = components["schemas"]["MembersOut"]
 // `allowed_*` = null - bez ograniczeń (wszystkie zakładki / statusy).
-type Member = {
-  id: number
-  name: string
-  email_address: string
-  initials: string
-  role: "owner" | "member"
-  self: boolean
-  allowed_sections: string[] | null
-  allowed_status_ids: number[] | null
-}
-
-type Props = { members: Member[]; sections: Section[]; statusTree: StatusTree }
+type Member = MembersPage["members"][number]
 
 type MemberForm = {
   name: string
   email_address: string
   password: string
   all_sections: boolean
-  allowed_sections: string[]
+  allowed_sections: SectionKey[]
   all_statuses: boolean
   allowed_status_ids: number[]
 }
 
 const BASE = "/settings/users"
+const SECTIONS = Object.keys(SECTION_LABELS) as SectionKey[]
 
 const toggle = <T,>(list: T[], value: T, on: boolean) => (on ? [...list, value] : list.filter((item) => item !== value))
 
-function SettingsUsers({ members, sections, statusTree }: Props) {
+function SettingsUsers({ members, status_tree: statusTree }: MembersPage) {
   const statuses = [...statusTree.groups.flatMap((group) => group.statuses), ...statusTree.ungrouped]
-  const sectionLabels = new Map(sections.map((section) => [section.key, section.label]))
   const statusById = new Map(statuses.map((status) => [status.id, status]))
 
   return (
@@ -66,7 +57,6 @@ function SettingsUsers({ members, sections, statusTree }: Props) {
           <MemberDialog
             title="Nowa osoba"
             action={BASE}
-            sections={sections}
             statusTree={statusTree}
             submitLabel="Dodaj osobę"
             trigger={
@@ -112,7 +102,7 @@ function SettingsUsers({ members, sections, statusTree }: Props) {
                   ) : member.allowed_sections.length === 0 ? (
                     <span className="text-muted-foreground">Brak</span>
                   ) : (
-                    member.allowed_sections.map((key) => sectionLabels.get(key) ?? key).join(", ")
+                    member.allowed_sections.map((key) => SECTION_LABELS[key]).join(", ")
                   )}
                 </TableCell>
                 <TableCell className="text-sm whitespace-normal">
@@ -132,7 +122,7 @@ function SettingsUsers({ members, sections, statusTree }: Props) {
                   )}
                 </TableCell>
                 <TableCell className="pr-(--table-inset) text-right">
-                  <MemberActions member={member} sections={sections} statusTree={statusTree} />
+                  <MemberActions member={member} statusTree={statusTree} />
                 </TableCell>
               </TableRow>
             ))}
@@ -144,7 +134,7 @@ function SettingsUsers({ members, sections, statusTree }: Props) {
 }
 
 // Akcje osoby (⋯): edycja i usunięcie (właściciela nie da się usunąć).
-function MemberActions({ member, sections, statusTree }: { member: Member; sections: Section[]; statusTree: StatusTree }) {
+function MemberActions({ member, statusTree }: { member: Member; statusTree: StatusTree }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
   const close = (open: boolean) => !open && setDialog(null)
   const url = `${BASE}/${member.id}`
@@ -166,7 +156,6 @@ function MemberActions({ member, sections, statusTree }: { member: Member; secti
         action={url}
         method="patch"
         member={member}
-        sections={sections}
         statusTree={statusTree}
       />
       {member.role !== "owner" && (
@@ -176,6 +165,7 @@ function MemberActions({ member, sections, statusTree }: { member: Member; secti
           title={`Usunąć osobę „${member.name}”?`}
           description="Osoba straci dostęp do konta i zostanie wylogowana."
           url={url}
+          success={`Usunięto osobę „${member.name}”.`}
         />
       )}
     </>
@@ -191,7 +181,6 @@ function MemberDialog({
   action,
   method = "post",
   member,
-  sections,
   statusTree,
   submitLabel = "Zapisz",
 }: {
@@ -202,7 +191,6 @@ function MemberDialog({
   action: string
   method?: "post" | "patch"
   member?: Member
-  sections: Section[]
   statusTree: StatusTree
   submitLabel?: string
 }) {
@@ -216,7 +204,7 @@ function MemberDialog({
     email_address: member?.email_address ?? "",
     password: "",
     all_sections: member?.allowed_sections == null,
-    allowed_sections: member?.allowed_sections ?? sections.map((section) => section.key),
+    allowed_sections: member?.allowed_sections ?? SECTIONS,
     all_statuses: member?.allowed_status_ids == null,
     allowed_status_ids: member?.allowed_status_ids ?? [],
   })
@@ -234,7 +222,10 @@ function MemberDialog({
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    void run(method, action, data, { onSuccess: () => setOpen(false) })
+    void run<Member>(method, action, data, {
+      success: ({ name }) => (member ? `Zapisano osobę „${name}”.` : `Dodano osobę „${name}”.`),
+      onSuccess: () => setOpen(false),
+    })
   }
 
   const text = (key: "name" | "email_address" | "password", label: string, props: React.ComponentProps<typeof Input> = {}) => (
@@ -291,15 +282,15 @@ function MemberDialog({
                   </Label>
                   {!data.all_sections && (
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      {sections.map((section) => (
-                        <Label key={section.key} className="flex items-center gap-2 font-normal">
+                      {SECTIONS.map((section) => (
+                        <Label key={section} className="flex items-center gap-2 font-normal">
                           <Checkbox
-                            checked={data.allowed_sections.includes(section.key)}
+                            checked={data.allowed_sections.includes(section)}
                             onCheckedChange={(checked) =>
-                              setField("allowed_sections", toggle(data.allowed_sections, section.key, checked))
+                              setField("allowed_sections", toggle(data.allowed_sections, section, checked))
                             }
                           />
-                          {section.label}
+                          {SECTION_LABELS[section]}
                         </Label>
                       ))}
                     </div>
@@ -343,4 +334,4 @@ function MemberDialog({
   )
 }
 
-export default withPageData<Props>("/settings/users", SettingsUsers)
+export default withPageData<MembersPage>("/settings/users", SettingsUsers)

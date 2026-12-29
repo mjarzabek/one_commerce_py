@@ -2,11 +2,9 @@ import { Link } from "@/components/link"
 import { ChevronRightIcon, HistoryIcon, ImageIcon, LayersIcon } from "lucide-react"
 import { Fragment, useState, type ReactNode } from "react"
 
-import { variantsWord } from "@/components/inventory/types"
+import { variantsWord, type VariantRow } from "@/components/inventory/types"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-
-import type { Row } from "./types"
 
 // Miniatura zdjęcia produktu; bez zdjęcia (albo gdy miniatura się nie wczyta) - placeholder.
 export function ProductThumb({ src, name }: { src: string | null; name: string }) {
@@ -33,7 +31,7 @@ export function VariantMarker() {
 
 // Komórka „Produkt”: miniatura (u wariantu „↳”), nazwa z opcjonalnym dodatkiem (przełącznik wariantów),
 // a pod nią ID · SKU · EAN (bez pustych).
-export function ProductCell({ row, href, image, addon, variant = false }: { row: Row; href: string; image: ReactNode; addon?: ReactNode; variant?: boolean }) {
+export function ProductCell({ row, href, image, addon, variant = false }: { row: VariantRow; href: string; image: ReactNode; addon?: ReactNode; variant?: boolean }) {
   const codes = (
     [
       ["ID", row.id],

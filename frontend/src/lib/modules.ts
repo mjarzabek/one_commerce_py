@@ -101,3 +101,14 @@ export function allowedNav(item: NavLink, sections: SectionKey[]): NavLink | nul
   if (items.length === 0) return null
   return { ...item, href: items[0].href, items: items.length > 1 ? items : undefined }
 }
+
+// Zakładki w uprawnieniach osoby (Ustawienia › Użytkownicy).
+export const SECTION_LABELS: Record<SectionKey, string> = {
+  orders: "Zamówienia",
+  orders_settings: "Ustawienia zamówień",
+  inventory: "Produkty",
+  inventory_settings: "Ustawienia produktów",
+  live: "Live",
+  multichannel: "MultiChannel",
+  chat: "Chat",
+}

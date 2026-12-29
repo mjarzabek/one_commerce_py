@@ -9,43 +9,29 @@ import { BulkActionBar } from "@/components/data-table/bulk-action-bar"
 import { DataTable } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/data-table/empty-state"
 import { FramedSelect } from "@/components/data-table/filter-panel"
-import type { PaginationState } from "@/components/data-table/pagination"
 import { DataTableToolbar } from "@/components/data-table/toolbar"
-import type { FilterSchema, FilterValues } from "@/components/data-table/types"
 import { useServerTable } from "@/components/data-table/use-server-table"
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { InventoryTabs } from "@/components/inventory/inventory-tabs"
+import { PRODUCT_STATUS_LABELS } from "@/components/inventory/labels"
 import { productColumns } from "@/components/inventory/product-list/columns"
-import type { ListRow, ProductRow, Warehouse } from "@/components/inventory/product-list/types"
+import { productFilterSchema } from "@/components/inventory/product-list/filters"
+import type { ListRow } from "@/components/inventory/product-list/types"
 import { StatusBadge } from "@/components/inventory/status-badge"
-import { productsWord, type CatalogOption } from "@/components/inventory/types"
+import { productsWord, type BulkInput, type ProductList, type ProductStatus } from "@/components/inventory/types"
 import { FullBleed, fullBleedTabsClass } from "@/components/full-bleed"
 import { PageBar } from "@/components/page-bar"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-type View = { q: string; catalog_id: number; warehouse_id: number | null; price_group_id: number; sort: string; dir: "asc" | "desc"; per: number }
-
-type Props = {
-  // Przy wejściu na listę serwer dosyła je osobnym zapytaniem (deferred) - do tego czasu tabela ma skeleton.
-  products?: ProductRow[]
-  pagination?: PaginationState
-  filterSchema: FilterSchema[]
-  filters: FilterValues
-  view: View
-  catalogs: CatalogOption[]
-  catalog: CatalogOption
-  warehouses: Warehouse[]
-  statuses: Record<string, string>
-  priceGroups: { id: number; name: string; currency: string }[]
-}
-
 // „Wszystkie magazyny” wysyłamy jawnie - bez parametru serwer przywróciłby zapamiętany magazyn.
 const ALL = "all"
+const STATUSES = Object.keys(PRODUCT_STATUS_LABELS) as ProductStatus[]
 const rowId = (row: ListRow) => row.id
 const subRows = (row: ListRow) => row.variants
 
-function InventoryProducts({ products, pagination, filterSchema, filters, view, catalogs, catalog, warehouses, statuses, priceGroups }: Props) {
+function InventoryProducts({ products, pagination, filters, view, catalogs, catalog, warehouses, price_groups: priceGroups, currency }: ProductList) {
+  const filterSchema = useMemo(() => productFilterSchema(currency), [currency])
   const table = useServerTable({
     url: "/inventory",
     view,
@@ -59,18 +45,22 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
   // Stan zmienia się z listy w jednym magazynie: wybranym nad tabelą albo jedynym w katalogu.
   const stockWarehouse = view.warehouse_id ? warehouses.find((w) => w.id === view.warehouse_id) : warehouses.length === 1 ? warehouses[0] : undefined
   const columns = useMemo(
-    () => productColumns({ priceGroupId: view.price_group_id, stockWarehouse, statuses }),
-    [view.price_group_id, stockWarehouse, statuses],
+    () => productColumns({ priceGroupId: view.price_group_id, stockWarehouse, currency }),
+    [view.price_group_id, stockWarehouse, currency],
   )
 
-  const rows = products ?? []
-  const total = pagination?.total ?? 0
-  const pageIds = rows.map((product) => product.id)
+  const { total } = pagination
+  const pageIds = products.map((product) => product.id)
   const pageSelected = pageIds.length > 0 && pageIds.every(selection.isSelected)
   const selectedCount = selection.count(total)
 
-  const bulk = (operation: Record<string, string>) =>
-    void action.run("post", "/inventory/products/bulk", table.bulkParams(operation), { onSuccess: () => selection.clear() })
+  const bulk = (operation: Pick<BulkInput, "operation" | "new_status">, success: (count: number) => string) =>
+    void action.run<{ count: number }>("post", "/inventory/products/bulk", { ...table.bulkParams(), ...operation }, {
+      success: ({ count }) => success(count),
+      onSuccess: () => selection.clear(),
+    })
+  const changeStatus = (status: ProductStatus) =>
+    bulk({ operation: "status", new_status: status }, (count) => `Zmieniono status ${count} ${productsWord(count)} na „${PRODUCT_STATUS_LABELS[status]}”.`)
 
   return (
     <>
@@ -122,8 +112,7 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
         </DataTableToolbar>
 
         <DataTable<ListRow>
-          data={rows}
-          loading={!products}
+          data={products}
           columns={columns}
           rowId={rowId}
           getSubRows={subRows}
@@ -172,9 +161,9 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
             }
           />
           <DropdownMenuContent side="top" align="start">
-            {Object.entries(statuses).map(([value, label]) => (
-              <DropdownMenuItem key={value} onClick={() => bulk({ operation: "status", new_status: value })}>
-                <StatusBadge status={value} label={label} />
+            {STATUSES.map((status) => (
+              <DropdownMenuItem key={status} onClick={() => changeStatus(status)}>
+                <StatusBadge status={status} />
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -182,7 +171,7 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
         <ConfirmDelete
           title={`Usunąć ${selectedCount} ${productsWord(selectedCount)}?`}
           description="Produkty zostaną usunięte razem z wariantami, zdjęciami, stanem i historią. Zamówienia z tymi produktami zostają. Tej operacji nie można cofnąć."
-          onConfirm={() => bulk({ operation: "delete" })}
+          onConfirm={() => bulk({ operation: "delete" }, (count) => `Usunięto ${count} ${productsWord(count)}.`)}
           trigger={
             <Button variant="destructive">
               <Trash2Icon />
@@ -195,4 +184,4 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
   )
 }
 
-export default withPageData<Props>((_params, search) => `/inventory/products${search}`, InventoryProducts, { keepPrevious: true })
+export default withPageData<ProductList>((_params, search) => `/inventory/products${search}`, InventoryProducts, { keepPrevious: true })

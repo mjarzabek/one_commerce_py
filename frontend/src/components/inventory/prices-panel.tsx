@@ -6,12 +6,12 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 
 // Stawka VAT. Wariant (`inherited` = stawka produktu głównego) dziedziczy ją, gdy wartość to "": pole pokazuje wtedy
 // stawkę produktu, a wybranie tej samej stawki co produkt wraca do dziedziczenia.
-export type TaxRateControl = { value: string; options: string[]; onChange: (value: string) => void; inherited?: string }
+export type TaxRateControl = { value: string; options: number[]; onChange: (value: string) => void; inherited?: string }
 
 export function TaxRateField({ taxRate, errors }: { taxRate: TaxRateControl; errors?: FormErrors }) {
   const error = errors && errorText(errors, "tax_rate")
   const { inherited } = taxRate
-  const options = taxRate.options.map((rate) => ({ value: rate, label: `${rate}%` }))
+  const options = taxRate.options.map((rate) => ({ value: String(rate), label: `${rate}%` }))
   return (
     <Field data-invalid={!!error}>
       <FieldLabel htmlFor="tax_rate">Stawka VAT</FieldLabel>

@@ -2,8 +2,8 @@ import { Head } from "@/components/head"
 import { withPageData } from "@/lib/page-data"
 import { FileTextIcon, TagsIcon } from "lucide-react"
 
-import { catalogCrumbs } from "@/components/inventory/types"
-import { useVariantForm, VariantContent, VariantPrices, type VariantFormProps } from "@/components/inventory/variant-form"
+import { catalogCrumbs, type VariantForm } from "@/components/inventory/types"
+import { useVariantForm, VariantContent, VariantPrices } from "@/components/inventory/variant-form"
 import { PageBar } from "@/components/page-bar"
 import { SaveBar } from "@/components/save-bar"
 import { TabbedCard } from "@/components/tabbed-card"
@@ -12,7 +12,7 @@ import { useTabParam } from "@/hooks/use-tab-param"
 const TABS = ["variant", "sales"] as const
 
 // Nowy wariant: te same zakładki co nowy produkt. Treści, VAT i wymiary dziedziczy z produktu głównego.
-function InventoryVariantNew(props: VariantFormProps) {
+function InventoryVariantNew(props: VariantForm) {
   const { parent, catalog } = props
   const state = useVariantForm(props)
   const [tab, setTab] = useTabParam(TABS, "variant")
@@ -40,4 +40,4 @@ function InventoryVariantNew(props: VariantFormProps) {
   )
 }
 
-export default withPageData<VariantFormProps>((params) => `/inventory/products/${params.id}/variants/new`, InventoryVariantNew)
+export default withPageData<VariantForm>((params) => `/inventory/products/${params.id}/variants/new`, InventoryVariantNew)

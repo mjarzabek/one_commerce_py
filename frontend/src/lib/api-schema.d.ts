@@ -307,7 +307,7 @@ export interface paths {
         head?: never;
         /**
          * Update Price
-         * @description Cena w jednej grupie (edycja z listy). Pusta cena usuwa cenę z grupy.
+         * @description Cena w jednej grupie (edycja z listy).
          */
         patch: operations["inventory_api_products_update_price"];
         trace?: never;
@@ -366,7 +366,7 @@ export interface paths {
         head?: never;
         /**
          * Update Product
-         * @description Dane i ceny produktu oraz stan (`stock`: {warehouse_id: na stanie}) - zapisywane razem.
+         * @description Dane, ceny i stan produktu - zapisywane razem. Katalogu istniejącego produktu nie zmieniamy.
          */
         patch: operations["inventory_api_products_update_product"];
         trace?: never;
@@ -382,7 +382,7 @@ export interface paths {
         put?: never;
         /**
          * Duplicate Product
-         * @description Kopia jako szkic (bez stanu i historii) - frontend otwiera jej kartę.
+         * @description Kopia jako szkic (bez stanu i historii).
          */
         post: operations["inventory_api_products_duplicate_product"];
         delete?: never;
@@ -459,7 +459,7 @@ export interface paths {
         put?: never;
         /**
          * Add Images
-         * @description Dodawanie zdjęć (kilka naraz). Zapisują się od razu, bez paska zapisu formularza.
+         * @description Dodaje kilka zdjęć naraz. Nieprawidłowe pliki są pomijane (`errors`); same nieprawidłowe to błąd.
          */
         post: operations["inventory_api_images_add_images"];
         delete?: never;
@@ -484,7 +484,7 @@ export interface paths {
         head?: never;
         /**
          * Move Image
-         * @description Nowe miejsce zdjęcia (0 = zdjęcie główne).
+         * @description Nowe miejsce zdjęcia (0 = zdjęcie główne). Zwraca zdjęcia produktu w nowej kolejności.
          */
         patch: operations["inventory_api_images_move_image"];
         trace?: never;
@@ -677,7 +677,10 @@ export interface paths {
         delete: operations["orders_api_settings_delete_field"];
         options?: never;
         head?: never;
-        /** Update Field */
+        /**
+         * Update Field
+         * @description Typu istniejącego pola nie zmieniamy - `kind` jest pomijany.
+         */
         patch: operations["orders_api_settings_update_field"];
         trace?: never;
     };
@@ -1003,8 +1006,8 @@ export interface components {
     schemas: {
         /** CsrfOut */
         CsrfOut: {
-            /** Csrftoken */
-            csrfToken: string;
+            /** Csrf Token */
+            csrf_token: string;
         };
         /** AccountOut */
         AccountOut: {
@@ -1024,7 +1027,7 @@ export interface components {
         };
         /**
          * MeOut
-         * @description To, co w Railsach trafiało do każdej strony przez `inertia_share`.
+         * @description Dane zalogowanego użytkownika, potrzebne na każdym ekranie panelu.
          */
         MeOut: {
             app: components["schemas"]["AppOut"];
@@ -1036,18 +1039,18 @@ export interface components {
         /** ModulesOut */
         ModulesOut: {
             /** Enabled */
-            enabled: string[];
-            /** Orderspanel */
-            ordersPanel: boolean;
+            enabled: ("live" | "multichannel" | "chat")[];
+            /** Orders Panel */
+            orders_panel: boolean;
             /** Bundle */
-            bundle: string | null;
+            bundle: "one" | null;
         };
         /** PermissionsOut */
         PermissionsOut: {
             /** Owner */
             owner: boolean;
             /** Sections */
-            sections: string[];
+            sections: ("orders" | "orders_settings" | "inventory" | "inventory_settings" | "live" | "multichannel" | "chat")[];
         };
         /** UserOut */
         UserOut: {
@@ -1090,14 +1093,6 @@ export interface components {
             /** Warehouse Id */
             warehouse_id: number | null;
         };
-        /**
-         * MessageOut
-         * @description Wynik akcji z komunikatem dla użytkownika (Rails: `redirect_to …, notice: "…"`) - frontend pokazuje toast.
-         */
-        MessageOut: {
-            /** Message */
-            message: string;
-        };
         /** SourceIn */
         SourceIn: {
             /**
@@ -1129,8 +1124,8 @@ export interface components {
             catalogs: components["schemas"]["CatalogRow"][];
             /** Warehouses */
             warehouses: components["schemas"]["Option"][];
-            /** Pricegroups */
-            priceGroups: components["schemas"]["PriceGroupOption"][];
+            /** Price Groups */
+            price_groups: components["schemas"]["PriceGroupOption"][];
         };
         /** PriceGroupOption */
         PriceGroupOption: {
@@ -1212,8 +1207,8 @@ export interface components {
         };
         /** PriceGroupsOut */
         PriceGroupsOut: {
-            /** Pricegroups */
-            priceGroups: components["schemas"]["PriceGroupRow"][];
+            /** Price Groups */
+            price_groups: components["schemas"]["PriceGroupRow"][];
             /** Sellable */
             sellable: number;
             /** Currencies */
@@ -1328,10 +1323,6 @@ export interface components {
             /** Products */
             products: components["schemas"]["ProductRowOut"][];
             pagination: components["schemas"]["PaginationOut"];
-            /** Filterschema */
-            filterSchema: {
-                [key: string]: unknown;
-            }[];
             /** Filters */
             filters: {
                 [key: string]: string;
@@ -1342,12 +1333,10 @@ export interface components {
             catalog: components["schemas"]["Option"];
             /** Warehouses */
             warehouses: components["schemas"]["ListWarehouse"][];
-            /** Statuses */
-            statuses: {
-                [key: string]: string;
-            };
-            /** Pricegroups */
-            priceGroups: components["schemas"]["PriceGroupOption"][];
+            /** Price Groups */
+            price_groups: components["schemas"]["PriceGroupOption"][];
+            /** Currency */
+            currency: string;
         };
         /** ProductRowOut */
         ProductRowOut: {
@@ -1359,25 +1348,114 @@ export interface components {
             sku: string | null;
             /** Ean */
             ean: string | null;
-            /** Price */
-            price: string | null;
+            /** Price Min */
+            price_min: string | null;
+            /** Price Max */
+            price_max: string | null;
             /** Stock */
             stock: number;
-            /** Sellable */
-            sellable: boolean;
             /** Reserved */
             reserved: number;
-            /** Priceinput */
-            priceInput: string | null;
-            /** Status */
-            status: string;
+            /** Sellable */
+            sellable: boolean;
+            status: components["schemas"]["Status"];
             /** Image */
             image: string | null;
             /** Variants */
             variants: components["schemas"]["VariantRowOut"][];
         };
-        /** VariantRowOut */
+        /**
+         * Status
+         * @enum {string}
+         */
+        Status: "draft" | "active";
+        /**
+         * VariantRowOut
+         * @description `price_min` i `price_max` - najniższa i najwyższa cena wariantów; przy jednym produkcie takie same.
+         */
         VariantRowOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string | null;
+            /** Ean */
+            ean: string | null;
+            /** Price Min */
+            price_min: string | null;
+            /** Price Max */
+            price_max: string | null;
+            /** Stock */
+            stock: number;
+            /** Reserved */
+            reserved: number;
+            /** Sellable */
+            sellable: boolean;
+        };
+        /**
+         * ActivityOut
+         * @description Historia i rezerwacje; `product` - nazwa wariantu, gdy to karta produktu z wariantami.
+         */
+        ActivityOut: {
+            /** Movements */
+            movements: components["schemas"]["MovementOut"][];
+            /** Price Changes */
+            price_changes: components["schemas"]["PriceChangeOut"][];
+            /** Reservations */
+            reservations: components["schemas"]["ReservationOut"][];
+            /** Limit */
+            limit: number;
+        };
+        /**
+         * CardOut
+         * @description Wartości pól formularza. Nowy produkt i wariant nie mają jeszcze `id`.
+         */
+        CardOut: {
+            /** Tax Rate */
+            tax_rate: number | null;
+            /** Parameters */
+            parameters: components["schemas"]["ParameterOut"][];
+            /** Manufacturer */
+            manufacturer: string | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Description */
+            description: string | null;
+            /** Description Extra 1 */
+            description_extra_1: string | null;
+            /** Description Extra 2 */
+            description_extra_2: string | null;
+            /** Description Extra 3 */
+            description_extra_3: string | null;
+            /** Length Cm */
+            length_cm: string | null;
+            /** Width Cm */
+            width_cm: string | null;
+            /** Height Cm */
+            height_cm: string | null;
+            /** Weight Kg */
+            weight_kg: string | null;
+            /** Id */
+            id: number | null;
+            /** Catalog Id */
+            catalog_id: number;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string | null;
+            /** Ean */
+            ean: string | null;
+            status: components["schemas"]["Status"];
+            /** Prices */
+            prices: {
+                [key: string]: string | null;
+            };
+            /** Has Variants */
+            has_variants: boolean;
+        };
+        /** CardVariantOut */
+        CardVariantOut: {
             /** Id */
             id: number;
             /** Name */
@@ -1388,28 +1466,207 @@ export interface components {
             ean: string | null;
             /** Price */
             price: string | null;
-            /** Stock */
-            stock: number;
-            /** Sellable */
-            sellable: boolean;
-            /** Reserved */
-            reserved: number;
-            /** Priceinput */
-            priceInput: string | null;
+            /** Available */
+            available: number;
+            /** Levels */
+            levels: {
+                [key: string]: components["schemas"]["LevelOut"];
+            };
         };
-        /** CreatedOut */
-        CreatedOut: {
-            /** Message */
-            message: string;
+        /** CategoryOption */
+        CategoryOption: {
             /** Id */
             id: number;
+            /** Path */
+            path: string;
+            /** Catalog Id */
+            catalog_id: number | null;
+        };
+        /** FormPriceGroup */
+        FormPriceGroup: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Currency */
+            currency: string;
+            /** Default */
+            default: boolean;
+        };
+        /** ImageOut */
+        ImageOut: {
+            /** Id */
+            id: number;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+        };
+        /** LevelOut */
+        LevelOut: {
+            /** On Hand */
+            on_hand: number;
+            /** Reserved */
+            reserved: number;
+        };
+        /** MovementOut */
+        MovementOut: {
+            /** Id */
+            id: number;
+            /** Product */
+            product: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+            reason: components["schemas"]["Reason"];
+            /** Warehouse */
+            warehouse: string | null;
+            /** Description */
+            description: string | null;
+            /** User */
+            user: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ParameterOut */
+        ParameterOut: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
         };
         /**
-         * CardIn
-         * @description Pola karty produktu albo wariantu. Pola pominięte nie są zmieniane;
-         *     u wariantu null w polu dziedziczonym = wartość z produktu głównego.
+         * PriceChangeOut
+         * @description `before` = null - ceny nie było, `after` = null - cena usunięta.
          */
-        CardIn: {
+        PriceChangeOut: {
+            /** Id */
+            id: number;
+            /** Product */
+            product: string | null;
+            /** Price Group */
+            price_group: string;
+            /** Currency */
+            currency: string;
+            /** Before */
+            before: string | null;
+            /** After */
+            after: string | null;
+            /** User */
+            user: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ProductCardOut
+         * @description Produkt z wariantami nie ma własnego stanu (`stock` = null), za to listę wariantów i ich stanów
+         *     w magazynach (`warehouses`).
+         */
+        ProductCardOut: {
+            catalog: components["schemas"]["Option"];
+            /** Categories */
+            categories: components["schemas"]["CategoryOption"][];
+            /** Price Groups */
+            price_groups: components["schemas"]["FormPriceGroup"][];
+            /** Tax Rates */
+            tax_rates: number[];
+            product: components["schemas"]["CardOut"];
+            /** Catalogs */
+            catalogs: components["schemas"]["Option"][];
+            /** Catalog Price Groups */
+            catalog_price_groups: {
+                [key: string]: number[];
+            };
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            activity: components["schemas"]["ActivityOut"];
+            /** Reservations Enabled */
+            reservations_enabled: boolean;
+            summary: components["schemas"]["SummaryOut"];
+            stock: components["schemas"]["StockOut"] | null;
+            /** Variants */
+            variants: components["schemas"]["CardVariantOut"][];
+            /** Warehouses */
+            warehouses: components["schemas"]["Option"][];
+        };
+        /**
+         * Reason
+         * @enum {string}
+         */
+        Reason: "receipt" | "adjustment" | "sale" | "return";
+        /** ReservationOut */
+        ReservationOut: {
+            /** Id */
+            id: number;
+            /** Product */
+            product: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Warehouse */
+            warehouse: string | null;
+            /** Holder */
+            holder: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** StockOut */
+        StockOut: {
+            /** Warehouses */
+            warehouses: components["schemas"]["StockWarehouse"][];
+        };
+        /** StockWarehouse */
+        StockWarehouse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** On Hand */
+            on_hand: number;
+            /** Reserved */
+            reserved: number;
+            /** Strict Control */
+            strict_control: boolean;
+        };
+        /**
+         * SummaryOut
+         * @description Wartości wyliczone z wariantów albo produktu prostego; ceny z domyślnej grupy katalogu.
+         */
+        SummaryOut: {
+            /** Available */
+            available: number;
+            /** Price Min */
+            price_min: string | null;
+            /** Price Max */
+            price_max: string | null;
+            price_group: components["schemas"]["PriceGroupOption"];
+        };
+        /** ParameterIn */
+        ParameterIn: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Value
+             * @default
+             */
+            value?: string;
+        };
+        /** ProductCreateIn */
+        ProductCreateIn: {
             /** Name */
             name?: string | null;
             /** Sku */
@@ -1428,47 +1685,40 @@ export interface components {
             description_extra_2?: string | null;
             /** Description Extra 3 */
             description_extra_3?: string | null;
-            /** Status */
-            status?: string | null;
+            status?: components["schemas"]["Status"] | null;
             /** Tax Rate */
-            tax_rate?: string | number | null;
+            tax_rate?: number | null;
             /** Length Cm */
-            length_cm?: string | number | null;
+            length_cm?: number | string | null;
             /** Width Cm */
-            width_cm?: string | number | null;
+            width_cm?: number | string | null;
             /** Height Cm */
-            height_cm?: string | number | null;
+            height_cm?: number | string | null;
             /** Weight Kg */
-            weight_kg?: string | number | null;
-            /** Price Inputs */
-            price_inputs?: {
-                [key: string]: string | number | null;
-            } | null;
+            weight_kg?: number | string | null;
             /** Parameters */
             parameters?: components["schemas"]["ParameterIn"][] | null;
+            /**
+             * Prices
+             * @default {}
+             */
+            prices?: {
+                [key: string]: string | null;
+            };
+            /**
+             * Stock
+             * @default {}
+             */
+            stock?: {
+                [key: string]: number;
+            };
             /** Catalog Id */
             catalog_id?: number | null;
         };
-        /** ParameterIn */
-        ParameterIn: {
-            /**
-             * Name
-             * @default
-             */
-            name?: string | null;
-            /**
-             * Value
-             * @default
-             */
-            value?: string | null;
-        };
-        /** ProductIn */
-        ProductIn: {
-            product: components["schemas"]["CardIn"];
-            /** Stock */
-            stock?: {
-                [key: string]: string | number | null;
-            } | null;
+        /** BulkOut */
+        BulkOut: {
+            /** Count */
+            count: number;
         };
         /**
          * BulkIn
@@ -1518,10 +1768,12 @@ export interface components {
              * @enum {integer}
              */
             per?: 25 | 50 | 100;
-            /** Operation */
-            operation: string;
-            /** New Status */
-            new_status?: string | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "delete" | "status";
+            new_status?: components["schemas"]["Status"] | null;
             /**
              * Ids
              * @default []
@@ -1538,338 +1790,117 @@ export interface components {
              */
             excluded_ids?: number[];
         };
-        /**
-         * Status
-         * @enum {string}
-         */
-        Status: "draft" | "active";
+        /** PriceOut */
+        PriceOut: {
+            /** Price Group Id */
+            price_group_id: number;
+            /** Price */
+            price: string | null;
+        };
         /** PriceIn */
         PriceIn: {
             /** Price Group Id */
             price_group_id: number;
             /** Price */
-            price?: string | number | null;
+            price: string | null;
+        };
+        /** StockLevelOut */
+        StockLevelOut: {
+            /** Warehouse Id */
+            warehouse_id: number;
+            /** On Hand */
+            on_hand: number;
+            /** Reserved */
+            reserved: number;
+            /** Available */
+            available: number;
         };
         /** AvailableIn */
         AvailableIn: {
             /** Warehouse Id */
             warehouse_id: number;
             /** Available */
-            available?: string | number | null;
-        };
-        /**
-         * CardOut
-         * @description Wartości pól formularza. Nowy produkt i wariant nie mają jeszcze `id`.
-         */
-        CardOut: {
-            /** Tax Rate */
-            tax_rate: string;
-            /** Parameters */
-            parameters: components["schemas"]["ParameterOut"][];
-            /** Manufacturer */
-            manufacturer: string;
-            /** Category Id */
-            category_id: string;
-            /** Description */
-            description: string | null;
-            /** Description Extra 1 */
-            description_extra_1: string | null;
-            /** Description Extra 2 */
-            description_extra_2: string | null;
-            /** Description Extra 3 */
-            description_extra_3: string | null;
-            /** Length Cm */
-            length_cm: string;
-            /** Width Cm */
-            width_cm: string;
-            /** Height Cm */
-            height_cm: string;
-            /** Weight Kg */
-            weight_kg: string;
-            /** Id */
-            id: number | null;
-            /** Catalog Id */
-            catalog_id: number;
-            /** Name */
-            name: string;
-            /** Sku */
-            sku: string;
-            /** Ean */
-            ean: string;
-            /** Status */
-            status: string;
-            /** Prices */
-            prices: {
-                [key: string]: string | null;
-            };
-            /** Hasvariants */
-            hasVariants: boolean;
-        };
-        /** CategoryOption */
-        CategoryOption: {
-            /** Id */
-            id: number;
-            /** Path */
-            path: string;
-            /** Catalog Id */
-            catalog_id: number | null;
-        };
-        /** FormPriceGroup */
-        FormPriceGroup: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Currency */
-            currency: string;
-            /** Default */
-            default: boolean;
-        };
-        /** ParameterOut */
-        ParameterOut: {
-            /** Name */
-            name: string;
-            /** Value */
-            value: string;
+            available: number;
         };
         /** ProductFormOut */
         ProductFormOut: {
             catalog: components["schemas"]["Option"];
             /** Categories */
             categories: components["schemas"]["CategoryOption"][];
-            /** Pricegroups */
-            priceGroups: components["schemas"]["FormPriceGroup"][];
-            /** Statuses */
-            statuses: {
-                [key: string]: string;
-            };
-            /** Taxrates */
-            taxRates: string[];
+            /** Price Groups */
+            price_groups: components["schemas"]["FormPriceGroup"][];
+            /** Tax Rates */
+            tax_rates: number[];
             product: components["schemas"]["CardOut"];
             /** Catalogs */
             catalogs: components["schemas"]["Option"][];
-            /** Catalogpricegroups */
-            catalogPriceGroups: {
+            /** Catalog Price Groups */
+            catalog_price_groups: {
                 [key: string]: number[];
             };
         };
         /**
-         * ActivityOut
-         * @description Historia i rezerwacje; `product` - nazwa wariantu, gdy to karta produktu z wariantami.
+         * CardIn
+         * @description Karta produktu albo wariantu. Pola pominięte nie są zmieniane;
+         *     u wariantu null w polu dziedziczonym = wartość z produktu głównego.
          */
-        ActivityOut: {
-            /** Movements */
-            movements: components["schemas"]["MovementOut"][];
-            /** Pricechanges */
-            priceChanges: components["schemas"]["PriceChangeOut"][];
-            /** Reservations */
-            reservations: components["schemas"]["ReservationOut"][];
-            /** Limit */
-            limit: number;
-        };
-        /** CardVariantOut */
-        CardVariantOut: {
-            /** Id */
-            id: number;
+        CardIn: {
             /** Name */
-            name: string;
+            name?: string | null;
             /** Sku */
-            sku: string | null;
+            sku?: string | null;
             /** Ean */
-            ean: string | null;
-            /** Price */
-            price: string | null;
-            /** Available */
-            available: number;
-            /** Levels */
-            levels: {
-                [key: string]: components["schemas"]["LevelOut"];
-            };
-        };
-        /** ImageOut */
-        ImageOut: {
-            /** Id */
-            id: number;
-            /** Url */
-            url: string;
-            /** Name */
-            name: string;
-        };
-        /** LevelOut */
-        LevelOut: {
-            /** On Hand */
-            on_hand: number;
-            /** Reserved */
-            reserved: number;
-        };
-        /** MovementOut */
-        MovementOut: {
-            /** Id */
-            id: number;
-            /** Product */
-            product: string | null;
-            /** Quantity */
-            quantity: number;
-            /** Before */
-            before: number;
-            /** After */
-            after: number;
-            /** Reason */
-            reason: string;
-            /** Warehouse */
-            warehouse: string | null;
+            ean?: string | null;
+            /** Manufacturer */
+            manufacturer?: string | null;
+            /** Category Id */
+            category_id?: number | null;
             /** Description */
-            description: string | null;
-            /** User */
-            user: string | null;
+            description?: string | null;
+            /** Description Extra 1 */
+            description_extra_1?: string | null;
+            /** Description Extra 2 */
+            description_extra_2?: string | null;
+            /** Description Extra 3 */
+            description_extra_3?: string | null;
+            status?: components["schemas"]["Status"] | null;
+            /** Tax Rate */
+            tax_rate?: number | null;
+            /** Length Cm */
+            length_cm?: number | string | null;
+            /** Width Cm */
+            width_cm?: number | string | null;
+            /** Height Cm */
+            height_cm?: number | string | null;
+            /** Weight Kg */
+            weight_kg?: number | string | null;
+            /** Parameters */
+            parameters?: components["schemas"]["ParameterIn"][] | null;
             /**
-             * Created At
-             * Format: date-time
+             * Prices
+             * @default {}
              */
-            created_at: string;
-        };
-        /** PriceChangeOut */
-        PriceChangeOut: {
-            /** Id */
-            id: number;
-            /** Product */
-            product: string | null;
-            /** Pricegroup */
-            priceGroup: string;
-            /** Before */
-            before: string | null;
-            /** After */
-            after: string;
+            prices?: {
+                [key: string]: string | null;
+            };
             /**
-             * Direction
-             * @enum {string}
+             * Stock
+             * @default {}
              */
-            direction: "set" | "up" | "down";
-            /** User */
-            user: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** ReservationOut */
-        ReservationOut: {
-            /** Id */
-            id: number;
-            /** Product */
-            product: string | null;
-            /** Quantity */
-            quantity: number;
-            /** Warehouse */
-            warehouse: string | null;
-            /** Holder */
-            holder: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** SimpleProductCardOut */
-        SimpleProductCardOut: {
-            catalog: components["schemas"]["Option"];
-            /** Categories */
-            categories: components["schemas"]["CategoryOption"][];
-            /** Pricegroups */
-            priceGroups: components["schemas"]["FormPriceGroup"][];
-            /** Statuses */
-            statuses: {
-                [key: string]: string;
+            stock?: {
+                [key: string]: number;
             };
-            /** Taxrates */
-            taxRates: string[];
-            product: components["schemas"]["CardOut"];
-            /** Catalogs */
-            catalogs: components["schemas"]["Option"][];
-            /** Catalogpricegroups */
-            catalogPriceGroups: {
-                [key: string]: number[];
-            };
-            /** Images */
-            images: components["schemas"]["ImageOut"][];
-            activity: components["schemas"]["ActivityOut"];
-            /** Reservationsenabled */
-            reservationsEnabled: boolean;
-            summary: components["schemas"]["SummaryOut"];
-            stock: components["schemas"]["StockOut"];
-        };
-        /** StockOut */
-        StockOut: {
-            /** Warehouses */
-            warehouses: components["schemas"]["StockWarehouse"][];
-        };
-        /** StockWarehouse */
-        StockWarehouse: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** On Hand */
-            on_hand: number;
-            /** Reserved */
-            reserved: number;
-            /** Strict Control */
-            strict_control: boolean;
-        };
-        /** SummaryOut */
-        SummaryOut: {
-            /** Available */
-            available: number;
-            /** Price */
-            price: string | null;
-            /** Pricegroup */
-            priceGroup: string;
-        };
-        /**
-         * VariantProductCardOut
-         * @description Produkt z wariantami: bez własnego stanu, za to z listą wariantów i ich stanami w magazynach.
-         */
-        VariantProductCardOut: {
-            catalog: components["schemas"]["Option"];
-            /** Categories */
-            categories: components["schemas"]["CategoryOption"][];
-            /** Pricegroups */
-            priceGroups: components["schemas"]["FormPriceGroup"][];
-            /** Statuses */
-            statuses: {
-                [key: string]: string;
-            };
-            /** Taxrates */
-            taxRates: string[];
-            product: components["schemas"]["CardOut"];
-            /** Catalogs */
-            catalogs: components["schemas"]["Option"][];
-            /** Catalogpricegroups */
-            catalogPriceGroups: {
-                [key: string]: number[];
-            };
-            /** Images */
-            images: components["schemas"]["ImageOut"][];
-            activity: components["schemas"]["ActivityOut"];
-            /** Reservationsenabled */
-            reservationsEnabled: boolean;
-            summary: components["schemas"]["SummaryOut"];
-            /** Variants */
-            variants: components["schemas"]["CardVariantOut"][];
-            /** Warehouses */
-            warehouses: components["schemas"]["Option"][];
         };
         /** InheritedOut */
         InheritedOut: {
             /** Tax Rate */
-            tax_rate: string;
+            tax_rate: number | null;
             /** Parameters */
             parameters: components["schemas"]["ParameterOut"][];
             /** Manufacturer */
-            manufacturer: string;
+            manufacturer: string | null;
             /** Category Id */
-            category_id: string;
+            category_id: number | null;
             /** Description */
             description: string | null;
             /** Description Extra 1 */
@@ -1879,13 +1910,13 @@ export interface components {
             /** Description Extra 3 */
             description_extra_3: string | null;
             /** Length Cm */
-            length_cm: string;
+            length_cm: string | null;
             /** Width Cm */
-            width_cm: string;
+            width_cm: string | null;
             /** Height Cm */
-            height_cm: string;
+            height_cm: string | null;
             /** Weight Kg */
-            weight_kg: string;
+            weight_kg: string | null;
             /** Images */
             images: components["schemas"]["ImageOut"][];
         };
@@ -1903,39 +1934,23 @@ export interface components {
             catalog: components["schemas"]["Option"];
             /** Categories */
             categories: components["schemas"]["CategoryOption"][];
-            /** Pricegroups */
-            priceGroups: components["schemas"]["FormPriceGroup"][];
-            /** Statuses */
-            statuses: {
-                [key: string]: string;
-            };
-            /** Taxrates */
-            taxRates: string[];
+            /** Price Groups */
+            price_groups: components["schemas"]["FormPriceGroup"][];
+            /** Tax Rates */
+            tax_rates: number[];
             variant: components["schemas"]["CardOut"];
             parent: components["schemas"]["ParentOut"];
             inherited: components["schemas"]["InheritedOut"];
-        };
-        /** VariantIn */
-        VariantIn: {
-            variant: components["schemas"]["CardIn"];
-            /** Stock */
-            stock?: {
-                [key: string]: string | number | null;
-            } | null;
         };
         /** VariantCardOut */
         VariantCardOut: {
             catalog: components["schemas"]["Option"];
             /** Categories */
             categories: components["schemas"]["CategoryOption"][];
-            /** Pricegroups */
-            priceGroups: components["schemas"]["FormPriceGroup"][];
-            /** Statuses */
-            statuses: {
-                [key: string]: string;
-            };
-            /** Taxrates */
-            taxRates: string[];
+            /** Price Groups */
+            price_groups: components["schemas"]["FormPriceGroup"][];
+            /** Tax Rates */
+            tax_rates: number[];
             variant: components["schemas"]["CardOut"];
             parent: components["schemas"]["ParentOut"];
             inherited: components["schemas"]["InheritedOut"];
@@ -1943,15 +1958,37 @@ export interface components {
             images: components["schemas"]["ImageOut"][];
             stock: components["schemas"]["StockOut"];
             activity: components["schemas"]["ActivityOut"];
-            /** Reservationsenabled */
-            reservationsEnabled: boolean;
+            /** Reservations Enabled */
+            reservations_enabled: boolean;
             /** Siblings */
             siblings: components["schemas"]["Option"][];
+        };
+        /**
+         * ImagesAddedOut
+         * @description `errors` - odrzucone pliki („plik.jpg: jest za duży…”).
+         */
+        ImagesAddedOut: {
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            /** Added */
+            added: number;
+            /** Errors */
+            errors: string[];
         };
         /** ImagePositionIn */
         ImagePositionIn: {
             /** Position */
             position: number;
+        };
+        /** ReservationStatusOut */
+        ReservationStatusOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "fulfilled" | "released";
         };
         /** StatusGroupOut */
         StatusGroupOut: {
@@ -1979,12 +2016,6 @@ export interface components {
             status_group_id: number | null;
             /** Count */
             count: number;
-        };
-        /** StatusSettingsOut */
-        StatusSettingsOut: {
-            tree: components["schemas"]["StatusTreeOut"];
-            /** Colors */
-            colors: ("gray" | "blue" | "sky" | "violet" | "pink" | "green" | "amber" | "orange" | "red")[];
         };
         /**
          * StatusTreeOut
@@ -2051,10 +2082,6 @@ export interface components {
         FieldSettingsOut: {
             /** Fields */
             fields: components["schemas"]["CustomFieldRowOut"][];
-            /** Kinds */
-            kinds: {
-                [key: string]: string;
-            };
         };
         /** FieldIn */
         FieldIn: {
@@ -2662,7 +2689,7 @@ export interface components {
             /** Self */
             self: boolean;
             /** Allowed Sections */
-            allowed_sections: string[] | null;
+            allowed_sections: ("orders" | "orders_settings" | "inventory" | "inventory_settings" | "live" | "multichannel" | "chat")[] | null;
             /** Allowed Status Ids */
             allowed_status_ids: number[] | null;
         };
@@ -2670,16 +2697,7 @@ export interface components {
         MembersOut: {
             /** Members */
             members: components["schemas"]["MemberOut"][];
-            /** Sections */
-            sections: components["schemas"]["SectionOut"][];
-            statusTree: components["schemas"]["StatusTreeOut"];
-        };
-        /** SectionOut */
-        SectionOut: {
-            /** Key */
-            key: string;
-            /** Label */
-            label: string;
+            status_tree: components["schemas"]["StatusTreeOut"];
         };
         /** MemberIn */
         MemberIn: {
@@ -2849,7 +2867,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["SourceSettingOut"];
                 };
             };
         };
@@ -2893,7 +2911,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["CatalogRow"];
                 };
             };
         };
@@ -2909,14 +2927,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -2941,7 +2957,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["CatalogRow"];
                 };
             };
         };
@@ -2985,7 +3001,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["WarehouseRow"];
                 };
             };
         };
@@ -3001,14 +3017,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3033,7 +3047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["WarehouseRow"];
                 };
             };
         };
@@ -3077,7 +3091,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["PriceGroupRow"];
                 };
             };
         };
@@ -3093,14 +3107,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3125,7 +3137,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["PriceGroupRow"];
                 };
             };
         };
@@ -3169,7 +3181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["CategoryRow"];
                 };
             };
         };
@@ -3185,14 +3197,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3217,7 +3227,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["CategoryRow"];
                 };
             };
         };
@@ -3251,7 +3261,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProductIn"];
+                "application/json": components["schemas"]["ProductCreateIn"];
             };
         };
         responses: {
@@ -3261,7 +3271,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedOut"];
+                    "application/json": components["schemas"]["ProductCardOut"];
                 };
             };
         };
@@ -3285,7 +3295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["BulkOut"];
                 };
             };
         };
@@ -3311,7 +3321,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["PriceOut"];
                 };
             };
         };
@@ -3337,7 +3347,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StockLevelOut"];
                 };
             };
         };
@@ -3381,7 +3391,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SimpleProductCardOut"] | components["schemas"]["VariantProductCardOut"];
+                    "application/json": components["schemas"]["ProductCardOut"];
                 };
             };
         };
@@ -3397,14 +3407,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3419,7 +3427,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProductIn"];
+                "application/json": components["schemas"]["CardIn"];
             };
         };
         responses: {
@@ -3429,7 +3437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["ProductCardOut"];
                 };
             };
         };
@@ -3451,7 +3459,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedOut"];
+                    "application/json": components["schemas"]["ProductCardOut"];
                 };
             };
         };
@@ -3489,7 +3497,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VariantIn"];
+                "application/json": components["schemas"]["CardIn"];
             };
         };
         responses: {
@@ -3499,7 +3507,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedOut"];
+                    "application/json": components["schemas"]["VariantCardOut"];
                 };
             };
         };
@@ -3537,14 +3545,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3559,7 +3565,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VariantIn"];
+                "application/json": components["schemas"]["CardIn"];
             };
         };
         responses: {
@@ -3569,7 +3575,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["VariantCardOut"];
                 };
             };
         };
@@ -3598,7 +3604,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["ImagesAddedOut"];
                 };
             };
         };
@@ -3614,14 +3620,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3646,7 +3650,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["ImageOut"][];
                 };
             };
         };
@@ -3668,7 +3672,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["ReservationStatusOut"];
                 };
             };
         };
@@ -3690,7 +3694,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["ReservationStatusOut"];
                 };
             };
         };
@@ -3710,7 +3714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StatusSettingsOut"];
+                    "application/json": components["schemas"]["StatusTreeOut"];
                 };
             };
         };
@@ -3734,7 +3738,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StatusNodeOut"];
                 };
             };
         };
@@ -3758,7 +3762,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StatusTreeOut"];
                 };
             };
         };
@@ -3774,14 +3778,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3806,7 +3808,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StatusNodeOut"];
                 };
             };
         };
@@ -3828,7 +3830,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StatusNodeOut"];
                 };
             };
         };
@@ -3852,7 +3854,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StatusGroupOut"];
                 };
             };
         };
@@ -3868,14 +3870,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -3900,7 +3900,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["StatusGroupOut"];
                 };
             };
         };
@@ -3944,7 +3944,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["CustomFieldRowOut"];
                 };
             };
         };
@@ -3968,7 +3968,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["FieldSettingsOut"];
                 };
             };
         };
@@ -3984,14 +3984,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -4016,7 +4014,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["CustomFieldRowOut"];
                 };
             };
         };
@@ -4514,7 +4512,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["MemberOut"];
                 };
             };
         };
@@ -4530,14 +4528,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["MessageOut"];
-                };
+                content?: never;
             };
         };
     };
@@ -4562,7 +4558,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"];
+                    "application/json": components["schemas"]["MemberOut"];
                 };
             };
         };

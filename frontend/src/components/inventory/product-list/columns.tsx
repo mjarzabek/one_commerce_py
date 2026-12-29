@@ -5,6 +5,7 @@ import { SortableHeader, SortMenuHeader, type SortOption } from "@/components/da
 import { InlinePrice, InlineStock, LockedStock, StockValue } from "@/components/inventory/inline-edit"
 import { StatusBadge } from "@/components/inventory/status-badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatPriceRange } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
 import { HistoryLink, ProductCell, ProductThumb, VariantMarker, VariantsToggle } from "./product-cell"
@@ -22,9 +23,9 @@ const PRODUCT_SORTS: SortOption[] = [
 
 type Options = {
   priceGroupId: number
+  currency: string
   // Magazyn, w którym stan zmienia się z listy (wybrany nad tabelą albo jedyny w katalogu).
   stockWarehouse: Warehouse | undefined
-  statuses: Record<string, string>
 }
 
 type Row = TableRow<DataTableFeatures, ListRow>
@@ -51,7 +52,7 @@ const productSkeleton = (
 )
 
 // Kolumny listy produktów. Wywoływać w useMemo - zależą od widoku (grupa cenowa, magazyn).
-export const productColumns = ({ priceGroupId, stockWarehouse, statuses }: Options) =>
+export const productColumns = ({ priceGroupId, currency, stockWarehouse }: Options) =>
   col.columns([
     col.display({
       id: "product",
@@ -74,17 +75,19 @@ export const productColumns = ({ priceGroupId, stockWarehouse, statuses }: Optio
         ),
     }),
 
-    col.accessor("price", {
+    col.accessor("price_min", {
+      id: "price",
       header: (context) => <SortableHeader context={context}>Cena</SortableHeader>,
       meta: { width: "w-32", align: "right" },
       cell: ({ row }) => {
         const item = row.original
+        const price = formatPriceRange(item, currency)
         if (item.sellable) {
-          return <InlinePrice productId={item.id} name={fullName(row)} priceGroupId={priceGroupId} label={item.price} input={item.priceInput} />
+          return <InlinePrice productId={item.id} name={fullName(row)} priceGroupId={priceGroupId} label={price} input={item.price_min} />
         }
         return (
-          <span className="block truncate" title={item.price ? `${item.price} - ceny wariantów zmienisz po ich rozwinięciu` : undefined}>
-            {item.price ?? "-"}
+          <span className="block truncate" title={price ? `${price} - ceny wariantów zmienisz po ich rozwinięciu` : undefined}>
+            {price ?? "-"}
           </span>
         )
       },
@@ -116,7 +119,7 @@ export const productColumns = ({ priceGroupId, stockWarehouse, statuses }: Optio
       id: "status",
       header: "Status",
       meta: { width: "w-36", className: "truncate", skeleton: <Skeleton className="h-5 w-16 rounded-full" /> },
-      cell: ({ row }) => row.original.status && <StatusBadge status={row.original.status} label={statuses[row.original.status]} />,
+      cell: ({ row }) => row.original.status && <StatusBadge status={row.original.status} />,
     }),
 
     col.display({

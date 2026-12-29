@@ -1,6 +1,7 @@
 import { LockIcon, PencilIcon } from "lucide-react"
 import { useRef, useState } from "react"
 
+import { priceInput, stockInput } from "@/components/inventory/card-input"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useAction } from "@/lib/actions"
@@ -13,6 +14,8 @@ function InlineEdit({
   param,
   data,
   initial,
+  toInput,
+  success,
   label,
   title,
   inputMode,
@@ -23,6 +26,9 @@ function InlineEdit({
   param: string
   data: Record<string, number>
   initial: string
+  // Wpisany tekst → wartość pola API.
+  toInput: (text: string) => string | number | null
+  success: string
   label: string
   title: string
   inputMode: "decimal" | "numeric"
@@ -47,7 +53,7 @@ function InlineEdit({
   }
   const save = () => {
     if (value.trim() === initial) return cancel()
-    void action.run("patch", url, { ...data, [param]: value }, { onSuccess: cancel })
+    void action.run("patch", url, { ...data, [param]: toInput(value) }, { success, onSuccess: cancel })
   }
 
   if (!editing) {
@@ -114,6 +120,8 @@ export function InlinePrice({
       param="price"
       data={{ price_group_id: priceGroupId }}
       initial={input ?? ""}
+      toInput={priceInput}
+      success="Zapisano cenę."
       label={`Cena - ${name}`}
       title="Kliknij, aby zmienić cenę"
       inputMode="decimal"
@@ -154,6 +162,8 @@ export function InlineStock({
       param="available"
       data={{ warehouse_id: warehouseId }}
       initial={String(available)}
+      toInput={stockInput}
+      success="Zapisano stan."
       label={`Dostępne - ${name}`}
       title="Kliknij, aby zmienić stan"
       inputMode="numeric"

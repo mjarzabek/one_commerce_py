@@ -6,12 +6,11 @@ import { FullBleed, fullBleedTabsClass } from "@/components/full-bleed"
 import { InventorySettingsTabs } from "@/components/inventory/inventory-tabs"
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
+import type { SourceKey } from "@/components/inventory/types"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Head } from "@/components/head"
 import { useAction } from "@/lib/actions"
 import { withPageData } from "@/lib/page-data"
-
-type SourceKey = "live" | "ecommerce" | "manual"
 
 type Props = {
   warehouses: { id: number; name: string }[]
@@ -27,8 +26,10 @@ const SOURCES: { key: SourceKey; label: string; description: string; icon: Lucid
 // Ustawienia › Ogólne: magazyn i rezerwacje dla źródeł zamówień.
 function InventorySettingsGeneral({ warehouses, sources }: Props) {
   const action = useAction()
-  const updateSource = (source: SourceKey, changes: { enabled?: boolean; warehouse_id?: number }) =>
-    void action.run("patch", "/inventory/settings/sources", { source, ...changes })
+  const updateSource = (source: SourceKey, changes: { enabled: boolean } | { warehouse_id: number }) =>
+    void action.run("patch", "/inventory/settings/sources", { source, ...changes }, {
+      success: !("enabled" in changes) ? "Zapisano ustawienia." : changes.enabled ? "Włączono rezerwacje." : "Wyłączono rezerwacje.",
+    })
 
   return (
     <>

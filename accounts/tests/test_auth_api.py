@@ -13,7 +13,7 @@ def client():
 
 
 def csrf_token(client):
-    return client.get("/api/auth/csrf").json()["csrfToken"]
+    return client.get("/api/auth/csrf").json()["csrf_token"]
 
 
 def login(client, email, password=PASSWORD):
@@ -39,7 +39,7 @@ def test_login_returns_shared_data(client, account, owner):
     assert data["auth"]["user"]["email_address"] == owner.email_address
     assert data["auth"]["user"]["initials"] == owner.initials
     assert data["account"] == {"id": account.id, "name": account.name}
-    assert data["modules"] == {"enabled": ["live"], "ordersPanel": True, "bundle": None}
+    assert data["modules"] == {"enabled": ["live"], "orders_panel": True, "bundle": None}
     assert data["permissions"]["owner"] is True
     assert client.get("/api/auth/me").json() == data
 

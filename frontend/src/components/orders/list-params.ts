@@ -1,7 +1,8 @@
 import type { FilterSchema, FilterValues } from "@/components/data-table/types"
-import { PAYMENT_STATUS_LABELS, SOURCE_LABELS, toOptions } from "@/components/orders/labels"
+import { PAYMENT_STATUS_LABELS, SOURCE_LABELS } from "@/components/orders/labels"
 import type { OrderFilters, OrderPageQuery } from "@/components/orders/types"
 import { parseMoney } from "@/lib/money"
+import { toOptions } from "@/lib/options"
 
 // Stan listy zamówień żyje w adresie przeglądarki. Tu czytamy go i zamieniamy na parametry API.
 

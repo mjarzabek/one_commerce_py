@@ -17,6 +17,8 @@ type ConfirmProps = {
   // Żądanie do wysłania po potwierdzeniu albo własna akcja.
   method?: "post" | "delete"
   url?: string
+  // Toast po sukcesie.
+  success?: string
   // Ekran po sukcesie, np. lista po usunięciu produktu.
   redirectTo?: string
   onConfirm?: () => void
@@ -34,6 +36,7 @@ export function ConfirmAction({
   destructive,
   method = "post",
   url,
+  success,
   redirectTo,
   onConfirm,
 }: ConfirmProps) {
@@ -48,7 +51,7 @@ export function ConfirmAction({
       setOpen(false)
       return
     }
-    void action.run(method, url!, undefined, { redirect: redirectTo, onFinish: () => setOpen(false) })
+    void action.run(method, url!, undefined, { success, redirect: redirectTo, onFinish: () => setOpen(false) })
   }
 
   return (

@@ -13,8 +13,7 @@ from django.db import transaction
 
 from accounts import services as accounts
 from accounts.models import Membership, User
-from inventory import products, stock
-from inventory import services as inventory
+from inventory import selectors, services, stock
 from inventory.models import Product
 from licensing import services as licensing
 from orders import demo as orders_demo
@@ -35,11 +34,11 @@ def demo_account(email, *, account_name, user_name):
 def demo_inventory(account):
     """Grupa cenowa „Allegro”, magazyn „Sklep stacjonarny” i trzy produkty ze stanem 8 + 3 sztuki."""
     if Product.objects.filter(account=account).exists():
-        return products.find_products(account)
-    catalog = inventory.default_catalog(account)
-    retail = inventory.default_price_group(account)
-    allegro = inventory.create_price_group(account, "Allegro", "PLN")
-    shop = inventory.create_warehouse(account, "Sklep stacjonarny")
+        return selectors.find_products(account)
+    catalog = selectors.default_catalog(account)
+    retail = selectors.default_price_group(account)
+    allegro = services.create_price_group(account, "Allegro", "PLN")
+    shop = services.create_warehouse(account, "Sklep stacjonarny")
     catalog.price_groups.add(allegro)
     catalog.warehouses.add(shop)
 
@@ -47,13 +46,13 @@ def demo_inventory(account):
         return {retail.id: cents, allegro.id: int(round(cents * 1.1, -2)) - 1}
 
     lena = [("S", "5901234560025"), ("M", "5901234560032"), ("L", "5901234560049")]
-    products.create_product(
+    services.create_product(
         account,
         {"name": "Sukienka Lena", "sku": "LENA", "ean": "5901234560018"},
         variants=[{"name": n, "sku": f"LENA-{n}", "ean": ean, "prices": price(19_900)} for n, ean in lena],
         catalog=catalog,
     )
-    products.create_product(
+    services.create_product(
         account,
         {"name": "Sweter Mira", "sku": "MIRA"},
         variants=[
@@ -62,7 +61,7 @@ def demo_inventory(account):
         ],
         catalog=catalog,
     )
-    products.create_product(
+    services.create_product(
         account,
         {"name": "Apaszka jedwabna", "sku": "APASZKA", "ean": "5901234560056", "prices": price(5_900)},
         catalog=catalog,
@@ -70,7 +69,7 @@ def demo_inventory(account):
     for product in Product.objects.filter(account=account).sellable():
         stock.receive(account, product.id, 8, reference="Stan początkowy")
         stock.receive(account, product.id, 3, warehouse_id=shop.id, reference="Stan początkowy")
-    return products.find_products(account)
+    return selectors.find_products(account)
 
 
 class Command(BaseCommand):

@@ -125,7 +125,6 @@ class Category(TimestampedModel):
     """
 
     MANUAL = "manual"
-    SOURCE_LABELS = {MANUAL: "Ręczna", "allegro": "Allegro"}
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="categories")
     # Kategorie katalogu znikają razem z nim (katalog można usunąć tylko bez produktów); ogólne zostają.

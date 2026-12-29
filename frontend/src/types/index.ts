@@ -1,30 +1,11 @@
-export type ModuleKey = "live" | "multichannel" | "chat"
+import type { components } from "@/lib/api-schema"
 
-// Zakładki, do których osoba może mieć dostęp (Membership::SECTIONS).
-export type SectionKey = "orders" | "orders_settings" | "inventory" | "inventory_settings" | ModuleKey
+type Schemas = components["schemas"]
 
-export type FlashData = {
-  notice?: string
-  warning?: string
-  alert?: string
-}
+// Dane zalogowanego użytkownika, konta, modułów i uprawnień (GET /api/auth/me).
+export type Me = Schemas["MeOut"]
 
-export type CurrentUser = {
-  id: number
-  name: string
-  email_address: string
-  initials: string
-}
+export type ModuleKey = Me["modules"]["enabled"][number]
 
-export type SharedProps = {
-  app: { name: string }
-  auth?: { user: CurrentUser }
-  account?: { id: number; name: string } | null
-  modules?: {
-    enabled: ModuleKey[]
-    ordersPanel: boolean
-    bundle: "one" | null
-  }
-  // Właściciel ma wszystkie zakładki i zarządza osobami.
-  permissions?: { owner: boolean; sections: SectionKey[] }
-}
+// Zakładki, do których osoba może mieć dostęp.
+export type SectionKey = Me["permissions"]["sections"][number]

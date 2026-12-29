@@ -4,6 +4,10 @@ from ninja import Schema
 
 from orders.schemas.orders import StatusTreeOut
 
+from .models import Section
+
+Module = Literal["live", "multichannel", "chat"]
+
 
 class LoginIn(Schema):
     email_address: str
@@ -11,7 +15,7 @@ class LoginIn(Schema):
 
 
 class CsrfOut(Schema):
-    csrfToken: str
+    csrf_token: str
 
 
 class AppOut(Schema):
@@ -35,18 +39,18 @@ class AccountOut(Schema):
 
 
 class ModulesOut(Schema):
-    enabled: list[str]
-    ordersPanel: bool
-    bundle: str | None
+    enabled: list[Module]
+    orders_panel: bool
+    bundle: Literal["one"] | None
 
 
 class PermissionsOut(Schema):
     owner: bool
-    sections: list[str]
+    sections: list[Section]
 
 
 class MeOut(Schema):
-    """To, co w Railsach trafiało do każdej strony przez `inertia_share`."""
+    """Dane zalogowanego użytkownika, potrzebne na każdym ekranie panelu."""
 
     app: AppOut
     auth: AuthOut
@@ -78,16 +82,10 @@ class MemberOut(Schema):
     initials: str
     role: Literal["owner", "member"]
     self: bool
-    allowed_sections: list[str] | None
+    allowed_sections: list[Section] | None
     allowed_status_ids: list[int] | None
-
-
-class SectionOut(Schema):
-    key: str
-    label: str
 
 
 class MembersOut(Schema):
     members: list[MemberOut]
-    sections: list[SectionOut]
-    statusTree: StatusTreeOut
+    status_tree: StatusTreeOut

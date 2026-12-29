@@ -2,7 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, ImagePlusIcon, StarIcon, 
 import { useRef, useState } from "react"
 
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
-import type { ProductImage } from "@/components/inventory/types"
+import type { ImagesAdded, ProductImage } from "@/components/inventory/types"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAction } from "@/lib/actions"
@@ -24,9 +24,11 @@ export function ProductImagesCard({ productId, images, inherited }: { productId:
     if (!productId || list.length === 0) return
     const body = new FormData()
     list.forEach((file) => body.append("images", file))
-    void run("post", `/inventory/products/${productId}/images`, body)
+    void run<ImagesAdded>("post", `/inventory/products/${productId}/images`, body, {
+      success: ({ added, errors }) => (errors.length > 0 ? `Dodano ${added} z ${list.length}. ${errors.join(" ")}` : "Dodano zdjęcia."),
+    })
   }
-  const move = (image: ProductImage, position: number) => void run("patch", `/inventory/images/${image.id}`, { position })
+  const move = (image: ProductImage, position: number) => void run("patch", `/inventory/images/${image.id}`, { position }, { success: "Zmieniono kolejność zdjęć." })
 
   if (!productId) {
     return (
@@ -106,6 +108,7 @@ export function ProductImagesCard({ productId, images, inherited }: { productId:
                   title="Usunąć zdjęcie?"
                   description={index === 0 && images.length > 1 ? "Zdjęciem głównym zostanie następne zdjęcie." : "Zdjęcie zostanie usunięte z produktu."}
                   url={`/inventory/images/${image.id}`}
+                  success="Usunięto zdjęcie."
                   trigger={
                     <Button variant="ghost" size="icon-xs" aria-label={`Usuń zdjęcie ${image.name}`} className="text-destructive">
                       <Trash2Icon />

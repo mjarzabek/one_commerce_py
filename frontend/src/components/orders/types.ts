@@ -37,6 +37,7 @@ export type StatusGroup = Schemas["StatusGroupOut"]
 export type StatusTree = Schemas["StatusTreeOut"]
 
 export type CustomFieldDefinition = Schemas["CustomFieldOut"]
+export type CustomFieldRow = Schemas["CustomFieldRowOut"]
 export type CustomFieldKind = CustomFieldDefinition["kind"]
 
 export const ordersWord = ["zamówienie", "zamówienia", "zamówień"] as const

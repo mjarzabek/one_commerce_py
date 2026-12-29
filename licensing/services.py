@@ -66,10 +66,10 @@ def revoke(account, mod):
 
 
 def summary(account):
-    """Dane dla frontendu (w Railsach: wspólne propsy Inertia)."""
+    """Dane dla frontendu."""
     enabled = enabled_modules(account)
     return {
         "enabled": enabled,
-        "ordersPanel": any(m in ORDER_SOURCES for m in enabled),
+        "orders_panel": any(m in ORDER_SOURCES for m in enabled),
         "bundle": "one" if set(BUNDLES["one"]) <= set(enabled) else None,
     }

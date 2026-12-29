@@ -6,8 +6,7 @@ from django.db import transaction
 
 from core.errors import ActionError, FormError
 from core.money import DEFAULT_TAX_RATE
-from inventory import products as inventory_products
-from inventory import services as inventory
+from inventory import selectors as inventory
 from inventory import stock
 from inventory.models import Warehouse
 
@@ -40,7 +39,7 @@ def add_item(order, attrs):
     def change():
         if attrs.get("product_id"):
             group = price_group_for(order)
-            found = inventory_products.find_products(order.account, ids=[int(attrs["product_id"])], price_group=group)
+            found = inventory.find_products(order.account, ids=[int(attrs["product_id"])], price_group=group)
             if not found:
                 raise FormError({"product_id": ["Wybierz produkt albo wariant z katalogu"]})
             product = found[0]

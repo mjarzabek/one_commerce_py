@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from ninja import Schema
+from ninja import Field, Schema
 
 from core.schemas import OptionalId
 
@@ -37,9 +37,17 @@ class SourceIn(Schema):
 class CatalogRow(Schema):
     id: int
     name: str
-    products: int
+    products: int = Field(validation_alias="product_count")
     warehouse_ids: list[int]
     price_group_ids: list[int]
+
+    @staticmethod
+    def resolve_warehouse_ids(catalog):
+        return [w.id for w in catalog.warehouses.all()]
+
+    @staticmethod
+    def resolve_price_group_ids(catalog):
+        return [g.id for g in catalog.price_groups.all()]
 
 
 class PriceGroupOption(Option):
@@ -49,7 +57,7 @@ class PriceGroupOption(Option):
 class CatalogsOut(Schema):
     catalogs: list[CatalogRow]
     warehouses: list[Option]
-    priceGroups: list[PriceGroupOption]
+    price_groups: list[PriceGroupOption]
 
 
 class CatalogIn(Schema):
@@ -73,10 +81,6 @@ class WarehousesOut(Schema):
     warehouses: list[WarehouseRow]
 
 
-class NameIn(Schema):
-    name: str = ""
-
-
 class WarehouseUpdateIn(Schema):
     """PATCH: `name` (zmiana nazwy) albo `strict_control` (ścisła kontrola magazynowa)."""
 
@@ -97,7 +101,7 @@ class PriceGroupRow(Schema):
 
 
 class PriceGroupsOut(Schema):
-    priceGroups: list[PriceGroupRow]
+    price_groups: list[PriceGroupRow]
     sellable: int
     currencies: list[str]
 
@@ -124,7 +128,7 @@ class CategoryRow(Schema):
     path: str
     catalog_id: int | None
     parent_id: int | None
-    source: str
+    source: str  # "manual" albo kanał, z którego pochodzi, np. "allegro"
     products: int
 
 

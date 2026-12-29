@@ -27,7 +27,6 @@ import {
   ProductDimensionsCard,
   ProductParametersCard,
   useProductForm,
-  type ProductFormProps,
 } from "@/components/inventory/product-form"
 import { HistoryPanel, ReservationsPanel, StockFields } from "@/components/inventory/stock-panels"
 import {
@@ -35,9 +34,7 @@ import {
   stockInputs,
   variantsWord,
   type CatalogOption,
-  type ProductActivity,
-  type ProductImage,
-  type ProductStock,
+  type ProductCard,
 } from "@/components/inventory/types"
 import { PageBar } from "@/components/page-bar"
 import { RowActions } from "@/components/row-actions"
@@ -47,27 +44,8 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useTabParam } from "@/hooks/use-tab-param"
+import { formatMoney, formatPriceRange } from "@/lib/money"
 import { cn } from "@/lib/utils"
-
-type VariantRow = {
-  id: number
-  name: string
-  sku: string | null
-  ean: string | null
-  price: string | null
-  available: number
-  levels: Record<string, { on_hand: number; reserved: number }>
-}
-
-type Props = ProductFormProps & {
-  stock?: ProductStock
-  variants?: VariantRow[]
-  warehouses?: CatalogOption[]
-  images: ProductImage[]
-  activity: ProductActivity
-  reservationsEnabled: boolean
-  summary: { available: number; price: string | null; priceGroup: string }
-}
 
 const TABS = ["product", "sales", "variants", "history", "reservations", "channels"] as const
 type Tab = (typeof TABS)[number]
@@ -75,19 +53,22 @@ type Tab = (typeof TABS)[number]
 // Karta produktu: treść (Karta produktu), Sprzedaż (ceny, VAT, stan - tylko produkt prosty), Warianty, Historia stanów
 // i cen, Rezerwacje (gdy włączone) i Kanały. Produkt z wariantami nie ma własnych cen ani stanu - jego VAT (domyślny
 // dla wariantów) ustawia się w zakładce Warianty. Dane, ceny i stan zapisuje jeden pasek; zdjęcia zapisują się od razu.
-function InventoryProductEdit({ stock, variants = [], warehouses = [], images, activity, reservationsEnabled, summary, ...props }: Props) {
+function InventoryProductEdit({ stock, variants, warehouses, images, activity, reservations_enabled, summary, ...props }: ProductCard) {
   const { product, catalog } = props
   const state = useProductForm(product, stockInputs(stock))
   const action = useAction()
-  const hasVariants = product.hasVariants
+  const hasVariants = product.has_variants
   const [requestedTab, setTab] = useTabParam<Tab>(TABS, "product")
   const tab = hasVariants && requestedTab === "sales" ? "variants" : requestedTab
   const [deleting, setDeleting] = useState(false)
-  const showReservations = reservationsEnabled || activity.reservations.length > 0
-  const taxRate: TaxRateControl = { value: state.data.tax_rate, options: props.taxRates, onChange: (value) => state.setField("tax_rate", value) }
+  const showReservations = reservations_enabled || activity.reservations.length > 0
+  const taxRate: TaxRateControl = { value: state.data.tax_rate, options: props.tax_rates, onChange: (value) => state.setField("tax_rate", value) }
 
   const duplicate = () =>
-    void action.run<{ message: string; id: number }>("post", `/inventory/products/${product.id}/duplicate`, undefined, { redirect: (copy) => `/inventory/products/${copy.id}/edit` })
+    void action.run<ProductCard>("post", `/inventory/products/${product.id}/duplicate`, undefined, {
+      success: "Utworzono kopię produktu. Sprawdź SKU i EAN, a potem uzupełnij stan.",
+      redirect: ({ product: copy }) => `/inventory/products/${copy.id}/edit`,
+    })
 
   return (
     <>
@@ -110,6 +91,7 @@ function InventoryProductEdit({ stock, variants = [], warehouses = [], images, a
               title={`Usunąć produkt „${product.name}”?`}
               description={`Usuwa produkt${hasVariants ? " razem z wariantami" : ""}, zdjęciami, stanem${summary.available > 0 ? ` (${summary.available} szt.)` : ""} i historią. Zamówienia z tym produktem zostają. Tej operacji nie można cofnąć.`}
               url={`/inventory/products/${product.id}`}
+              success={`Usunięto produkt „${product.name}”.`}
               redirectTo={`/inventory?catalog_id=${catalog.id}`}
             />
           </>
@@ -190,7 +172,7 @@ function InventoryProductEdit({ stock, variants = [], warehouses = [], images, a
                 </div>
               </CardContent>
             </Card>
-            <VariantsTable productId={product.id!} variants={variants} warehouses={warehouses} priceGroup={summary.priceGroup} priceRange={summary.price} />
+            <VariantsTable productId={product.id!} variants={variants} warehouses={warehouses} summary={summary} />
           </>
         )}
 
@@ -224,17 +206,15 @@ function VariantsTable({
   productId,
   variants,
   warehouses,
-  priceGroup,
-  priceRange,
+  summary,
 }: {
   productId: number
-  variants: VariantRow[]
+  variants: ProductCard["variants"]
   warehouses: CatalogOption[]
-  priceGroup: string
-  priceRange: string | null
+  summary: ProductCard["summary"]
 }) {
   const navigate = useNavigate()
-  const total = (pick: (level: VariantRow["levels"][string]) => number, warehouseId: number) =>
+  const total = (pick: (level: ProductCard["variants"][number]["levels"][string]) => number, warehouseId: number) =>
     variants.reduce((sum, variant) => sum + pick(variant.levels[String(warehouseId)]), 0)
   const available = variants.reduce((sum, variant) => sum + variant.available, 0)
 
@@ -255,7 +235,7 @@ function VariantsTable({
             <TableRow>
               <TableHead className="pl-6">Wariant</TableHead>
               <TableHead>EAN</TableHead>
-              <TableHead className="text-right">Cena · {priceGroup}</TableHead>
+              <TableHead className="text-right">Cena · {summary.price_group.name}</TableHead>
               {warehouses.map((warehouse) => (
                 <TableHead key={warehouse.id} className="text-right">
                   {warehouse.name}
@@ -274,7 +254,7 @@ function VariantsTable({
                   {variant.sku && <span className="text-muted-foreground ml-2 text-xs">{variant.sku}</span>}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{variant.ean ?? "-"}</TableCell>
-                <TableCell className="text-right tabular-nums">{variant.price ?? "-"}</TableCell>
+                <TableCell className="text-right tabular-nums">{variant.price ? formatMoney(variant.price, summary.price_group.currency) : "-"}</TableCell>
                 {warehouses.map((warehouse) => {
                   const level = variant.levels[String(warehouse.id)]
                   return (
@@ -295,7 +275,7 @@ function VariantsTable({
               <TableCell className="pl-6" colSpan={2}>
                 Razem · {variants.length} {variantsWord(variants.length)}
               </TableCell>
-              <TableCell className="text-right tabular-nums">{priceRange ?? "-"}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatPriceRange(summary, summary.price_group.currency) ?? "-"}</TableCell>
               {warehouses.map((warehouse) => {
                 const reserved = total((level) => level.reserved, warehouse.id)
                 return (
@@ -314,4 +294,4 @@ function VariantsTable({
   )
 }
 
-export default withPageData<Props>((params) => `/inventory/products/${params.id}`, InventoryProductEdit, { remount: true })
+export default withPageData<ProductCard>((params) => `/inventory/products/${params.id}`, InventoryProductEdit, { remount: true })

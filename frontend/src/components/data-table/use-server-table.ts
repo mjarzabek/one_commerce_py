@@ -89,10 +89,8 @@ export function useServerTable<V extends BaseView>({ url, view, pagination, filt
       visit({ ...emptyFilterValues(filterSchema), q: "" })
     },
     // Parametry akcji masowej: zaznaczone `ids` albo „wszystkie pasujące” (parametry listy) bez odznaczonych.
-    bulkParams: (operation: Record<string, string>) =>
-      selection.allMatching
-        ? { ...listParams(), ...operation, all: "true", excluded_ids: [...selection.ids] }
-        : { ...operation, ids: [...selection.ids] },
+    bulkParams: () =>
+      selection.allMatching ? { ...listParams(), all: true, excluded_ids: [...selection.ids] } : { ids: [...selection.ids] },
   }
 }
 

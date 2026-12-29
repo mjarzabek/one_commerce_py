@@ -4,8 +4,9 @@ import { useState } from "react"
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { FullBleed, fullBleedTabsClass } from "@/components/full-bleed"
 import { InventorySettingsTabs } from "@/components/inventory/inventory-tabs"
+import { categorySourceLabel } from "@/components/inventory/labels"
 import { NameDialog } from "@/components/inventory/name-dialog"
-import { errorText, productsWord, type CatalogOption, type FormErrors } from "@/components/inventory/types"
+import { errorText, productsWord, type CatalogOption, type CategoryRow as Category, type FormErrors } from "@/components/inventory/types"
 import { OptionCombobox } from "@/components/option-combobox"
 import { OptionSelect } from "@/components/option-select"
 import { PageBar } from "@/components/page-bar"
@@ -16,8 +17,6 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Head } from "@/components/head"
 import { withPageData } from "@/lib/page-data"
-
-type Category = { id: number; name: string; path: string; catalog_id: number | null; parent_id: number | null; source: string; products: number }
 
 type Props = { categories: Category[]; catalogs: CatalogOption[] }
 
@@ -94,6 +93,7 @@ function InventorySettingsCategories({ categories, catalogs }: Props) {
           <NameDialog
             title="Nowa kategoria"
             action="/inventory/settings/categories"
+            success="Dodano kategorię."
             initial={{ name: "", catalog_id: "", parent_id: "" }}
             submitLabel="Dodaj kategorię"
             trigger={
@@ -137,7 +137,7 @@ function InventorySettingsCategories({ categories, catalogs }: Props) {
                 </TableCell>
                 <TableCell>{catalogName(category.catalog_id) ?? <span className="text-muted-foreground">Ogólna</span>}</TableCell>
                 <TableCell>
-                  <Badge variant="outline">{category.source}</Badge>
+                  <Badge variant="outline">{categorySourceLabel(category.source)}</Badge>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{category.products}</TableCell>
                 <TableCell className="pr-(--table-inset) text-right">
@@ -170,6 +170,7 @@ function CategoryActions({ category, hasChildren, fields }: { category: Category
         onOpenChange={close}
         title={`Kategoria „${category.name}”`}
         action={`/inventory/settings/categories/${category.id}`}
+        success="Zapisano kategorię."
         method="patch"
         initial={{ name: category.name, catalog_id: category.catalog_id ? String(category.catalog_id) : "", parent_id: category.parent_id ? String(category.parent_id) : "" }}
       >
@@ -183,6 +184,7 @@ function CategoryActions({ category, hasChildren, fields }: { category: Category
           category.products > 0 ? `${category.products} ${productsWord(category.products)} zostanie bez kategorii.` : "Żaden produkt nie ma tej kategorii."
         }
         url={`/inventory/settings/categories/${category.id}`}
+        success={`Usunięto kategorię „${category.name}”.`}
       />
     </>
   )

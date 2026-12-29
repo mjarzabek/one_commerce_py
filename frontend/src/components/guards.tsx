@@ -40,7 +40,7 @@ export function RequireAccess({
 }) {
   const { modules, permissions } = useShared()
 
-  if (module === "orders" && !modules.ordersPanel) return <ModuleLocked module="orders" />
+  if (module === "orders" && !modules.orders_panel) return <ModuleLocked module="orders" />
   if (module && module !== "orders" && !modules.enabled.includes(module)) return <ModuleLocked module={module} />
   if (section && !permissions.sections.includes(section)) return <Forbidden />
   if (owner && !permissions.owner) return <Forbidden />

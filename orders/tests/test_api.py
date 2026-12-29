@@ -3,8 +3,9 @@
 import pytest
 
 from accounts.tests.factories import MembershipFactory
-from inventory import products, stock
+from inventory import selectors as inventory_selectors
 from inventory import services as inventory
+from inventory import stock
 from inventory.models import ProductImage
 from licensing import services as licensing
 from orders import services
@@ -19,8 +20,8 @@ def send(client, method, url, data=None):
 
 @pytest.fixture
 def order(account):
-    group = inventory.default_price_group(account)
-    product = products.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
+    group = inventory_selectors.default_price_group(account)
+    product = inventory.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
     stock.receive(account, product.id, 5)
     return services.create_from(
         account, source="manual", items=[{"product_id": product.id, "quantity": 1}], customer={"name": "Jan Nowak"}
@@ -131,8 +132,8 @@ def test_show(panel_client, account, owner, order):
 
 
 def test_show_variant_uses_parent_image(panel_client, account, order):
-    group = inventory.default_price_group(account)
-    parent = products.create_product(
+    group = inventory_selectors.default_price_group(account)
+    parent = inventory.create_product(
         account, {"name": "Sukienka", "sku": "S"}, variants=[{"name": "M", "sku": "S-M", "prices": {group.id: 100}}]
     )
     variant = parent.variants.get()
@@ -247,7 +248,7 @@ def test_settings(panel_client, account):
     packed = Status.objects.get(account=account, name="Pakowane")
     assert send(panel_client, "patch", f"{url}/statuses/{packed.id}/default").status_code == 200
     assert send(panel_client, "delete", f"{url}/statuses/{packed.id}").status_code == 409
-    tree = panel_client.get(f"{url}/statuses").json()["tree"]
+    tree = panel_client.get(f"{url}/statuses").json()
     group = tree["groups"][0]
     send(
         panel_client,

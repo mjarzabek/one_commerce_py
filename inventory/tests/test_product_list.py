@@ -110,34 +110,8 @@ def test_invalid_params_in_address_are_ignored(panel_client, shop):
     assert not any(value for key, value in data["filters"].items() if key != "sku")
 
 
-def test_filter_schema_and_values(panel_client, shop):
+def test_filter_values(panel_client, shop):
     data = panel_client.get(URL, {"price_min": "1 299,9", "stock_max": "-3", "status": "active", "sku": " a "}).json()
-    assert data["filterSchema"] == [
-        {"key": "sku", "label": "SKU", "type": "text", "params": ["sku"]},
-        {"key": "ean", "label": "EAN", "type": "text", "params": ["ean"]},
-        {
-            "key": "price",
-            "label": "Cena",
-            "type": "money_range",
-            "params": ["price_min", "price_max"],
-            "unit": shop.group.currency,
-        },
-        {"key": "stock", "label": "Stan", "type": "range", "params": ["stock_min", "stock_max"], "unit": "szt."},
-        {
-            "key": "status",
-            "label": "Status",
-            "type": "select",
-            "params": ["status"],
-            "options": [{"value": "draft", "label": "Szkic"}, {"value": "active", "label": "Aktywny"}],
-        },
-        {
-            "key": "kind",
-            "label": "Typ",
-            "type": "select",
-            "params": ["kind"],
-            "options": [{"value": "simple", "label": "Prosty"}, {"value": "variants", "label": "Z wariantami"}],
-        },
-    ]
     assert data["filters"] == {
         "sku": "a",
         "ean": "",
@@ -208,7 +182,7 @@ def main_names():
 )
 def test_bulk_delete_only_matching(panel_client, shop, listing):
     response = bulk(panel_client, listing, operation="delete")
-    assert response.json() == {"message": "Usunięto 1 produkt."}
+    assert response.json() == {"count": 1}
     assert main_names() == ["Kubek", "Zeszyt"]
 
 
@@ -237,6 +211,8 @@ def test_bulk_skips_excluded(panel_client, shop):
     ("changes", "status"),
     [
         ({"price_min": "abc"}, 422),
+        ({"price_min": 100}, 422),
+        ({"operation": "x"}, 422),
         ({"stock_min": "dużo"}, 422),
         ({"status": "x"}, 422),
         ({"prise_min": "100"}, 422),  # literówka w nazwie filtra
@@ -247,5 +223,18 @@ def test_bulk_skips_excluded(panel_client, shop):
 )
 def test_bulk_never_widens_selection(panel_client, shop, changes, status):
     """Nieprawidłowy parametr listy to błąd - pominięcie go objęłoby akcją więcej produktów."""
-    assert bulk(panel_client, {}, operation="delete", **changes).status_code == status
+    assert bulk(panel_client, {}, **({"operation": "delete"} | changes)).status_code == status
     assert main_names() == ["Kubek", "Sukienka", "Zeszyt"]
+
+
+def test_row_prices_and_stock(panel_client, shop):
+    data = panel_client.get(URL).json()
+    fields = ("price_min", "price_max", "stock", "reserved", "sellable")
+    rows = {p["name"]: tuple(p[f] for f in fields) for p in data["products"]}
+    assert rows == {
+        "Kubek": ("50.00", "50.00", 4, 1, True),
+        "Sukienka": ("199.00", "249.00", 5, 0, False),
+        "Zeszyt": (None, None, 0, 0, True),
+    }
+    variants = data["products"][1]["variants"]
+    assert {v["name"]: v["price_min"] for v in variants} == {"S": "199.00", "M": "249.00"}

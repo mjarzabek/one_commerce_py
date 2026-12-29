@@ -1,18 +1,21 @@
-"""Ustawienia › Użytkownicy: osoby z dostępem do konta, ich zakładki i statusy zamówień (Rails:
-Accounts::MembersController). Zarządza tylko właściciel; właściciela nie da się usunąć."""
+"""Ustawienia › Użytkownicy: osoby z dostępem do konta, ich zakładki i statusy zamówień.
+Zarządza tylko właściciel; właściciela nie da się usunąć."""
 
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Router, Status
 
-from core.schemas import MessageOut, message
 from orders import selectors as orders
 from panel.auth import panel
 
 from . import services
 from .models import Membership
-from .schemas import MemberIn, MembersOut
+from .schemas import MemberIn, MemberOut, MembersOut
 
 router = Router(auth=panel(owner=True), tags=["accounts: użytkownicy"])
+
+
+def _get_member(request, member_id):
+    return get_object_or_404(Membership.objects.select_related("user"), account=request.account, pk=member_id)
 
 
 def _member_params(payload):
@@ -24,7 +27,7 @@ def _member_params(payload):
     }
 
 
-def _member_json(request, membership):
+def _member_out(request, membership):
     user = membership.user
     return {
         "id": membership.id,
@@ -41,27 +44,25 @@ def _member_json(request, membership):
 @router.get("", response=MembersOut)
 def list_members(request):
     return {
-        "members": [_member_json(request, m) for m in services.members(request.account)],
-        "sections": [{"key": key, "label": label} for key, label in Membership.SECTIONS.items()],
-        "statusTree": orders.full_status_tree(request.account),
+        "members": [_member_out(request, m) for m in services.members(request.account)],
+        "status_tree": orders.full_status_tree(request.account),
     }
 
 
-@router.post("", response=MessageOut)
+@router.post("", response=MemberOut)
 def create_member(request, payload: MemberIn):
     membership = services.add_member(request.account, **_member_params(payload), password=payload.password)
-    return message(f"Dodano osobę „{membership.user.name}”.")
+    return _member_out(request, membership)
 
 
-@router.patch("/{int:member_id}", response=MessageOut)
+@router.patch("/{int:member_id}", response=MemberOut)
 def update_member(request, member_id: int, payload: MemberIn):
-    membership = get_object_or_404(Membership.objects.select_related("user"), account=request.account, pk=member_id)
+    membership = _get_member(request, member_id)
     services.update_member(membership, **_member_params(payload), password=payload.password or None)
-    return message(f"Zapisano osobę „{membership.user.name}”.")
+    return _member_out(request, membership)
 
 
-@router.delete("/{int:member_id}", response=MessageOut)
+@router.delete("/{int:member_id}", response={204: None})
 def delete_member(request, member_id: int):
-    membership = get_object_or_404(Membership.objects.select_related("user"), account=request.account, pk=member_id)
-    services.remove_member(membership)
-    return message(f"Usunięto osobę „{membership.user.name}”.")
+    services.remove_member(_get_member(request, member_id))
+    return Status(204, None)

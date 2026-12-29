@@ -2,10 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useContext } from "react"
 
 import { api, ApiError } from "@/lib/api"
-import type { SharedProps } from "@/types"
-
-// Dane zalogowanego użytkownika, konta, modułów i uprawnień (GET /api/auth/me).
-export type Me = Required<SharedProps>
+import type { Me } from "@/types"
 
 export const ME_KEY = ["me"] as const
 

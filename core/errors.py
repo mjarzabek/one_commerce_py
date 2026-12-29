@@ -1,9 +1,8 @@
 """Błędy formularzy w jednym formacie dla frontendu: 422 + {"errors": {"pole": ["komunikat", ...]}}.
 
-W Railsach robiła to metoda `inertia_errors(record)`. Tutaj:
   - błędy walidacji schematów Ninja (złe typy, brak pola) są zamieniane automatycznie,
   - logika domenowa rzuca `FormError({"email_address": ["Zajęty"]})`.
-Zagnieżdżone pola mają klucze z kropkami, np. "variants.0.sku" - tak jak w Inertii.
+Zagnieżdżone pola mają klucze z kropkami, np. "parameters.0.name".
 """
 
 from ninja.errors import ValidationError
@@ -12,7 +11,7 @@ from ninja.errors import ValidationError
 class ActionError(Exception):
     """Akcja niedozwolona w obecnym stanie danych, np. usunięcie magazynu z towarem.
 
-    Frontend pokazuje komunikat jako czerwony toast (w Railsach: `redirect_to …, alert: "…"`).
+    Frontend pokazuje komunikat jako czerwony toast.
     Odpowiedź: 409 + {"detail": "…"}.
     """
 
