@@ -117,7 +117,7 @@ def create_field(request, payload: FieldIn):
 
 @router.patch("/fields/reorder", response=MessageOut)
 def reorder_fields(request, payload: ReorderIn):
-    services.apply_order(CustomField.objects.filter(account=request.account), payload.ids)
+    services.reorder_custom_fields(request.account, payload.ids)
     return message("")
 
 

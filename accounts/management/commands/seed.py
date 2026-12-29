@@ -95,11 +95,10 @@ class Command(BaseCommand):
             Status.objects.filter(account=one, name__in=["W realizacji", "Wysłane"]).values_list("id", flat=True)
         )
         if not User.objects.filter(email_address="magazyn@example.com").exists():
-            accounts.add_member(
-                one,
-                name="Piotr Magazyn",
-                email_address="magazyn@example.com",
-                password=PASSWORD,
+            # Bez accounts.add_member: hasło demo jest za proste i nie przeszłoby walidacji.
+            Membership.objects.create(
+                account=one,
+                user=User.objects.create_user("magazyn@example.com", PASSWORD, name="Piotr Magazyn"),
                 allowed_sections=["orders", "inventory"],
                 allowed_status_ids=status_ids,
             )

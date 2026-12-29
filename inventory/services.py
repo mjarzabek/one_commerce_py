@@ -1,7 +1,7 @@
 """Operacje Inventory (Rails: app/models/inventory.rb + walidacje z app/models/inventory/*.rb).
 
-Etap 1a: konfiguracja konta i ustawienia - magazyny, katalogi, grupy cenowe, kategorie, źródła zamówień.
-Produkty, ceny i stany dochodzą w etapie 1b.
+Konfiguracja konta i ustawienia: magazyny, katalogi, grupy cenowe, kategorie, źródła zamówień.
+Produkty i ceny - products.py, stany - stock.py.
 
 Błędy dla użytkownika:
   - FormError({"pole": ["komunikat"]}) - błąd pola formularza (422), pokazywany pod polem,
@@ -13,6 +13,7 @@ from django.db.models import Q
 
 from core.errors import ActionError, FormError
 from core.names import clean_name, save_unique
+from core.ordering import next_position
 
 from .models import (
     Catalog,
@@ -105,8 +106,7 @@ def update_source_setting(account, source, *, enabled=None, warehouse=None):
 
 
 def create_warehouse(account, name):
-    last = Warehouse.objects.filter(account=account).order_by("-position").first()
-    warehouse = Warehouse(account=account, name=clean_name(name), position=(last.position + 1) if last else 0)
+    warehouse = Warehouse(account=account, name=clean_name(name), position=next_position(warehouses(account)))
     save_unique(warehouse)
     return warehouse
 
@@ -157,7 +157,7 @@ def create_price_group(account, name, currency):
         account=account,
         name=clean_name(name),
         currency=_clean_currency(currency),
-        position=PriceGroup.objects.filter(account=account).count(),
+        position=next_position(price_groups(account)),
     )
     save_unique(group)
     return group
@@ -232,7 +232,7 @@ def save_catalog(account, catalog, *, name, warehouse_ids, price_group_ids):
         raise FormError(errors)
 
     if catalog is None:
-        catalog = Catalog(account=account, position=catalogs(account).count())
+        catalog = Catalog(account=account, position=next_position(catalogs(account)))
     catalog.name = name
     save_unique(catalog)
     catalog.warehouses.set(warehouse_ids)

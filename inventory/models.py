@@ -196,7 +196,7 @@ class Product(TimestampedModel):
     """Produkt w katalogu: prosty, główny wariantowy albo wariant (`parent`).
 
     Ceny i stany mają produkty sprzedawalne: proste i warianty. VAT, opisy, wymiary i waga wariantu są
-    dziedziczone z produktu głównego, gdy na wariancie są puste (NULL). Pełna logika - etap 1b.
+    dziedziczone z produktu głównego, gdy na wariancie są puste (NULL).
     ID produktów zaczynają się od 110 000 000 (migracja 0002).
     """
 
@@ -295,13 +295,6 @@ class Product(TimestampedModel):
             return None
         return next((p.amount_cents for p in self.prices.all() if p.price_group_id == price_group_id), None)
 
-    def inherited_parameters(self):
-        """Parametry produktu głównego, których wariant nie nadpisuje."""
-        if self.parent is None:
-            return []
-        own = {p["name"].lower() for p in self.parameters}
-        return [p for p in self.parent.parameters if p["name"].lower() not in own]
-
 
 # Pola, które wariant dziedziczy z produktu głównego, dopóki nie ustawi własnej wartości.
 INHERITED = [
@@ -329,7 +322,6 @@ DIMENSIONS = {
 }
 
 TAX_RATES = [23, 8, 5, 0]
-DEFAULT_TAX_RATE = 23
 
 
 class Price(TimestampedModel):
@@ -472,7 +464,7 @@ class SourceSetting(TimestampedModel):
 
 
 class ProductImage(TimestampedModel):
-    """Zdjęcie produktu. Kolejność według `position`; pierwsze jest zdjęciem głównym. Obsługa plików - etap 1b."""
+    """Zdjęcie produktu. Kolejność według `position`; pierwsze jest zdjęciem głównym."""
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")

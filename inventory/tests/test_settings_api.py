@@ -225,6 +225,13 @@ def test_price_groups(panel_client, account, setup):
     )
 
 
+def test_new_records_go_to_the_end_after_deletion(account, setup):
+    """Pozycja liczona z liczby rekordów powtórzyłaby się po usunięciu."""
+    first, second = (services.create_price_group(account, name, "PLN") for name in ("A", "B"))
+    first.delete()
+    assert services.create_price_group(account, "C", "PLN").position > second.position
+
+
 def test_price_group_update_keeps_omitted_fields(panel_client, account, setup):
     eu = services.create_price_group(account, "EU", "EUR")
     assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"name": "Europa"}).status_code == 200

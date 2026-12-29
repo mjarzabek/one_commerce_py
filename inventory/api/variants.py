@@ -1,6 +1,5 @@
 """Warianty produktu."""
 
-from django.db import transaction
 from ninja import Router
 
 from core.schemas import MessageOut, message
@@ -49,8 +48,5 @@ def update_variant(request, variant_id: int, payload: VariantIn):
 @router.delete("/variants/{variant_id}", response=MessageOut)
 def delete_variant(request, variant_id: int):
     variant = get_variant(request, variant_id)
-    with transaction.atomic():
-        for image in variant.images.all():
-            products.delete_image(image)
-        variant.delete()
+    products.delete_variant(variant)
     return message(f"Usunięto wariant „{variant.name}”.")

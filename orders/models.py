@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models import Q
 
 from core.models import TimestampedModel
+from core.money import DEFAULT_TAX_RATE
 
 # Typy używane też w schematach API.
 StatusColor = Literal["gray", "blue", "sky", "violet", "pink", "green", "amber", "orange", "red"]
@@ -176,10 +177,6 @@ class Order(TimestampedModel):
         return f"Zamówienie {self.number}"
 
     @property
-    def remaining_cents(self):
-        return max(self.total_cents - self.paid_cents, 0)
-
-    @property
     def overpaid_cents(self):
         return max(self.paid_cents - self.total_cents, 0)
 
@@ -221,7 +218,7 @@ class Item(TimestampedModel):
     name = models.CharField(max_length=255)
     quantity = models.IntegerField()
     unit_price_cents = models.IntegerField()
-    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=23)  # pyright: ignore[reportArgumentType]
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=DEFAULT_TAX_RATE)  # pyright: ignore[reportArgumentType]
     total_cents = models.IntegerField()
 
     class Meta:

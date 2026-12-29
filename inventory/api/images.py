@@ -1,6 +1,5 @@
 """Zdjęcia produktów. Zapisują się od razu, bez paska zapisu formularza."""
 
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 from ninja import File, Router
 from ninja.files import UploadedFile
@@ -42,6 +41,5 @@ def move_image(request, image_id: int, payload: ImagePositionIn):
 
 @router.delete("/images/{image_id}", response=MessageOut)
 def delete_image(request, image_id: int):
-    with transaction.atomic():
-        products.delete_image(get_image(request, image_id))
+    products.delete_image(get_image(request, image_id))
     return message("Usunięto zdjęcie.")

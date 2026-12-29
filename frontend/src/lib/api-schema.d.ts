@@ -2641,6 +2641,46 @@ export interface components {
             /** Tax Rate */
             tax_rate?: number;
         };
+        /**
+         * MemberOut
+         * @description `allowed_*` = null - bez ograniczeń.
+         */
+        MemberOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Email Address */
+            email_address: string;
+            /** Initials */
+            initials: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member";
+            /** Self */
+            self: boolean;
+            /** Allowed Sections */
+            allowed_sections: string[] | null;
+            /** Allowed Status Ids */
+            allowed_status_ids: number[] | null;
+        };
+        /** MembersOut */
+        MembersOut: {
+            /** Members */
+            members: components["schemas"]["MemberOut"][];
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
+            statusTree: components["schemas"]["StatusTreeOut"];
+        };
+        /** SectionOut */
+        SectionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** MemberIn */
         MemberIn: {
             /**
@@ -4449,7 +4489,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MembersOut"];
+                };
             };
         };
     };

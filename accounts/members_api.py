@@ -2,7 +2,7 @@
 Accounts::MembersController). Zarządza tylko właściciel; właściciela nie da się usunąć."""
 
 from django.shortcuts import get_object_or_404
-from ninja import Router, Schema
+from ninja import Router
 
 from core.schemas import MessageOut, message
 from orders import selectors as orders
@@ -10,19 +10,9 @@ from panel.auth import panel
 
 from . import services
 from .models import Membership
+from .schemas import MemberIn, MembersOut
 
 router = Router(auth=panel(owner=True), tags=["accounts: użytkownicy"])
-
-
-class MemberIn(Schema):
-    name: str = ""
-    email_address: str = ""
-    password: str = ""
-    # true - bez ograniczeń (None w bazie), false - tylko zaznaczone.
-    all_sections: bool = True
-    allowed_sections: list[str] = []
-    all_statuses: bool = True
-    allowed_status_ids: list[int] = []
 
 
 def _member_params(payload):
@@ -48,7 +38,7 @@ def _member_json(request, membership):
     }
 
 
-@router.get("")
+@router.get("", response=MembersOut)
 def list_members(request):
     return {
         "members": [_member_json(request, m) for m in services.members(request.account)],

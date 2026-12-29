@@ -9,6 +9,7 @@ create_from(account, source="live", external_id="cart-42",
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
+from core.money import DEFAULT_TAX_RATE
 from customers import services as customers
 from inventory import products as inventory_products
 from inventory import services as inventory
@@ -184,7 +185,7 @@ def _build_items(account, order, items, price_group):
                 name=data["name"],
                 quantity=data["quantity"],
                 unit_price_cents=data["unit_price_cents"],
-                tax_rate=data.get("tax_rate", 23),
+                tax_rate=data.get("tax_rate", DEFAULT_TAX_RATE),
             )
         built.append(item)
     return built

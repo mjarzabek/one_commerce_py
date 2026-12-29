@@ -17,6 +17,7 @@ from pydantic_core import PydanticCustomError
 
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
 MAX_CENTS = 2**31 - 1  # kolumny z kwotami to IntegerField
+DEFAULT_TAX_RATE = 23
 
 
 def to_cents(value):

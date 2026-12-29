@@ -20,15 +20,16 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.errors import FormError
+from core.money import DEFAULT_TAX_RATE
+from core.ordering import next_position
 
-from . import stock
+from . import services, stock
 from .models import (
     DESCRIPTIONS,
     DIMENSIONS,
     Category,
     Price,
     PriceChange,
-    PriceGroup,
     Product,
     ProductImage,
     StockItem,
@@ -76,7 +77,7 @@ def save_product(account, product, card, *, stock_inputs=None, price_group_ids=(
 
 
 def new_product(account, catalog):
-    return Product(account=account, catalog=catalog, tax_rate=23, status=Product.Status.DRAFT)
+    return Product(account=account, catalog=catalog, tax_rate=DEFAULT_TAX_RATE, status=Product.Status.DRAFT)
 
 
 def new_variant(parent):
@@ -84,7 +85,7 @@ def new_variant(parent):
         account_id=parent.account_id,
         catalog_id=parent.catalog_id,
         parent=parent,
-        position=parent.variants.count(),
+        position=next_position(parent.variants),
         tax_rate=None,
         status=Product.Status.ACTIVE,
     )
@@ -231,8 +232,6 @@ def _apply_stock(account, product, inputs, user):
     """Stan „na stanie” z formularza ({warehouse_id: "5"}) w magazynach katalogu, z wpisem w historii."""
     if not inputs or not product.is_sellable:
         return {}
-    from . import services
-
     valid = {str(w.id) for w in services.warehouses(account, catalog=product.catalog)}
     levels = {wid: value for wid, value in inputs.items() if str(wid) in valid}
     invalid = [wid for wid, value in levels.items() if parse_on_hand(value) is None]
@@ -292,6 +291,13 @@ def delete_products(account, ids):
     return count
 
 
+@transaction.atomic
+def delete_variant(variant):
+    for image in variant.images.all():
+        delete_image(image)
+    variant.delete()
+
+
 def update_status(account, ids, status):
     if status not in Product.Status.values:
         raise ValueError(f"Nieznany status: {status}")
@@ -349,10 +355,6 @@ def _duplicate_sku(source):
         n += 1
 
 
-def price_groups_of(account, catalog):
-    return list(PriceGroup.objects.filter(account=account, catalogs=catalog))
-
-
 # --- Zdjęcia ------------------------------------------------------------------------------------
 
 IMAGE_MAX_SIZE = 10 * 1024 * 1024
@@ -407,7 +409,9 @@ def move_image(image, position):
         ProductImage.objects.filter(pk=item.pk).update(position=index)
 
 
+@transaction.atomic
 def delete_image(image):
+    """Usuwa zdjęcie, a plik - dopiero po zatwierdzeniu transakcji."""
     storage, name = image.file.storage, image.file.name
     image.delete()
     if name:
@@ -425,8 +429,6 @@ def create_product(account, attrs, *, variants=(), catalog=None):
     create_product(account, {"name": "Sukienka Lena", "sku": "LENA"},
                    variants=[{"name": "S", "sku": "LENA-S", "prices": {group.id: 19900}}])
     """
-    from . import services
-
     catalog = catalog or services.default_catalog(account)
 
     def build(data, **extra):
@@ -440,7 +442,7 @@ def create_product(account, attrs, *, variants=(), catalog=None):
         )
         return product
 
-    product = build({"tax_rate": 23, **attrs})
+    product = build({"tax_rate": DEFAULT_TAX_RATE, **attrs})
     for position, variant in enumerate(variants):
         build(variant, parent=product, position=position)
     return product
@@ -488,8 +490,6 @@ def _with_family(queryset):
 def find_products(account, *, ids=None, skus=None, catalog=None, price_group=None):
     """Migawki produktów sprzedawalnych po id lub SKU, z ceną z grupy (domyślnie - domyślnej).
     Produkty główne wariantowe są pomijane."""
-    from . import services
-
     price_group = price_group or services.default_price_group(account)
     scope = Product.objects.filter(account=account)
     if ids is not None:
@@ -518,8 +518,6 @@ def search_sellable(account, query, *, price_group, limit=20):
 
 def default_price_group_for(account, product_ids):
     """Domyślna grupa cenowa dla produktów (wg katalogu pierwszego z nich) - np. dla zamówienia."""
-    from . import services
-
     catalog_id = (
         Product.objects.filter(account=account, pk__in=[i for i in product_ids if i])
         .order_by("id")
