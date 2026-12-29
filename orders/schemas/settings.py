@@ -1,14 +1,29 @@
 """Schematy ustawień zamówień: statusy, grupy i pola dodatkowe."""
 
-from ninja import Schema
+from typing import Annotated
 
+from ninja import Field, Schema
+
+from core.schemas import OptionalId, error_message
+
+from ..models import FieldKind, StatusColor
 from .orders import CustomFieldOut
+
+Color = Annotated[StatusColor, error_message("Nieznany kolor")]
 
 
 class StatusIn(Schema):
     name: str = ""
-    color: str | None = None
-    status_group_id: int | None = None
+    color: Color = "gray"
+    status_group_id: OptionalId = None
+
+
+class StatusUpdateIn(Schema):
+    """Tylko zmieniane pola; `status_group_id` = null - bez grupy."""
+
+    name: str = Field(None)  # pyright: ignore[reportAssignmentType]
+    color: Color = Field(None)  # pyright: ignore[reportAssignmentType]
+    status_group_id: OptionalId = None
 
 
 class SectionIn(Schema):
@@ -31,8 +46,15 @@ class FieldSettingsOut(Schema):
 
 class FieldIn(Schema):
     name: str = ""
-    kind: str | None = None
+    kind: Annotated[FieldKind, error_message("Wybierz typ pola")]
     options: str = ""
+
+
+class FieldUpdateIn(Schema):
+    """Tylko zmieniane pola. Typu istniejącego pola nie zmieniamy."""
+
+    name: str = Field(None)  # pyright: ignore[reportAssignmentType]
+    options: str = Field(None)  # pyright: ignore[reportAssignmentType]
 
 
 class ReorderIn(Schema):

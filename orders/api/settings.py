@@ -13,9 +13,11 @@ from ..schemas.settings import (
     CustomFieldRowOut,
     FieldIn,
     FieldSettingsOut,
+    FieldUpdateIn,
     ReorderIn,
     ReorderStatusesIn,
     StatusIn,
+    StatusUpdateIn,
 )
 
 router = Router(auth=panel(orders_panel=True, section="orders_settings"), tags=["orders: ustawienia"])
@@ -50,8 +52,8 @@ def reorder_statuses(request, payload: ReorderStatusesIn):
 
 
 @router.patch("/statuses/{int:status_id}", response=StatusNodeOut)
-def update_status(request, status_id: int, payload: StatusIn):
-    services.update_status(_get_status(request, status_id), **payload.dict())
+def update_status(request, status_id: int, payload: StatusUpdateIn):
+    services.update_status(_get_status(request, status_id), **payload.dict(exclude_unset=True))
     return selectors.status_node(request.account, status_id)
 
 
@@ -104,7 +106,7 @@ def list_fields(request):
 @router.post("/fields", response=CustomFieldRowOut)
 def create_field(request, payload: FieldIn):
     field = services.create_custom_field(
-        request.account, name=payload.name, kind=payload.kind or "", options=payload.options.split("\n")
+        request.account, name=payload.name, kind=payload.kind, options=payload.options.split("\n")
     )
     return _field_row(request, field)
 
@@ -116,10 +118,12 @@ def reorder_fields(request, payload: ReorderIn):
 
 
 @router.patch("/fields/{int:field_id}", response=CustomFieldRowOut)
-def update_field(request, field_id: int, payload: FieldIn):
-    """Typu istniejącego pola nie zmieniamy - `kind` jest pomijany."""
+def update_field(request, field_id: int, payload: FieldUpdateIn):
     field = _get_field(request, field_id)
-    services.update_custom_field(field, name=payload.name, options=payload.options.split("\n"))
+    changes = payload.dict(exclude_unset=True)
+    if "options" in changes:
+        changes["options"] = changes["options"].split("\n")
+    services.update_custom_field(field, **changes)
     return _field_row(request, field)
 
 

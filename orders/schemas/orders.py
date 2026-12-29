@@ -263,7 +263,7 @@ class BulkStatusOut(Schema):
 
 
 class NotesIn(Schema):
-    notes: str | None = None
+    notes: str | None  # null albo pusty tekst usuwa notatkę
 
 
 class StatusChangeIn(Schema):
@@ -279,17 +279,23 @@ class PaymentIn(Schema):
 
 
 class ShippingIn(Schema):
+    """Tylko zmieniane pola; `method` = null usuwa sposób dostawy."""
+
     method: str | None = None
-    price: MoneyIn
+    price: MoneyIn = Field(None)  # pyright: ignore[reportAssignmentType]
 
 
 class AddressIn(Schema):
+    """Adres jest zapisywany w całości - pominięte pola adresu są czyszczone."""
+
     kind: Literal["shipping", "billing", "pickup"]
-    address: dict[str, str | None] = {}
+    address: dict[str, str | None]
     wants_invoice: bool | None = None
 
 
 class CustomerIn(Schema):
+    """Tylko zmieniane pola; null czyści pole."""
+
     name: str | None = None
     email: str | None = None
     phone: str | None = None

@@ -47,19 +47,25 @@ def create_status(account, *, name, color, status_group_id):
     status = Status(
         account=account,
         name=clean_name(name),
-        color=_color(color),
+        color=color,
         status_group=_group(account, status_group_id),
         position=next_position(Status.objects.filter(account=account)),
     )
     return save_unique(status)
 
 
-def update_status(status, *, name, color, status_group_id):
-    group = _group(status.account, status_group_id)
-    moved = (group.id if group else None) != status.status_group_id
-    status.name, status.color, status.status_group = clean_name(name), _color(color), group
-    if moved:  # po przeniesieniu do innej grupy status trafia na jej koniec
-        status.position = next_position(Status.objects.filter(account_id=status.account_id))
+def update_status(status, **changes):
+    """Zmienia tylko podane pola: `name`, `color`, `status_group_id` (None - bez grupy)."""
+    if "name" in changes:
+        status.name = clean_name(changes["name"])
+    if "color" in changes:
+        status.color = changes["color"]
+    if "status_group_id" in changes:
+        group = _group(status.account, changes["status_group_id"])
+        moved = (group.id if group else None) != status.status_group_id
+        status.status_group = group
+        if moved:  # po przeniesieniu do innej grupy status trafia na jej koniec
+            status.position = next_position(Status.objects.filter(account_id=status.account_id))
     return save_unique(status)
 
 
@@ -111,16 +117,9 @@ def reorder_statuses(account, *, groups, sections):
 
 
 def _group(account, group_id):
-    if group_id in (None, ""):
+    if group_id is None:
         return None
     group = StatusGroup.objects.filter(account=account, pk=group_id).first()
     if group is None:
         raise FormError({"status_group_id": ["Grupa nie należy do konta"]})
     return group
-
-
-def _color(value):
-    color = value or "gray"
-    if color not in Status.COLORS:
-        raise FormError({"color": ["Nieznany kolor"]})
-    return color

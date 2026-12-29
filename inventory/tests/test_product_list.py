@@ -238,3 +238,9 @@ def test_row_prices_and_stock(panel_client, shop):
     }
     variants = data["products"][1]["variants"]
     assert {v["name"]: v["price_min"] for v in variants} == {"S": "199.00", "M": "249.00"}
+
+
+def test_invalid_param_does_not_restore_remembered_value(panel_client, shop):
+    panel_client.get(URL, {"sort": "stock", "per": 25})
+    view = panel_client.get(URL, {"sort": "x"}).json()["view"]
+    assert (view["sort"], view["per"]) == ("name", 25)

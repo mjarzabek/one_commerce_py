@@ -1,7 +1,8 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from ninja import Schema
+from ninja import Field, Schema
 
+from core.schemas import error_message
 from orders.schemas.orders import StatusTreeOut
 
 from .models import Section
@@ -62,15 +63,32 @@ class MeOut(Schema):
 # --- Osoby konta --------------------------------------------------------------------------------
 
 
-class MemberIn(Schema):
+AllowedSections = Annotated[list[Section], error_message("Zawierają nieznaną zakładkę")]
+
+
+class MemberCreateIn(Schema):
+    """`all_*`: true - bez ograniczeń, false - tylko zaznaczone. Wymagane, żeby pełny dostęp był zawsze świadomy."""
+
     name: str = ""
     email_address: str = ""
     password: str = ""
-    # true - bez ograniczeń (None w bazie), false - tylko zaznaczone.
-    all_sections: bool = True
-    allowed_sections: list[str] = []
-    all_statuses: bool = True
+    all_sections: bool
+    allowed_sections: AllowedSections = []
+    all_statuses: bool
     allowed_status_ids: list[int] = []
+
+
+class MemberUpdateIn(Schema):
+    """Tylko zmieniane pola. Sama lista `allowed_*` ogranicza dostęp do zaznaczonych; puste hasło - bez zmiany.
+    Pole można pominąć, ale nie wysłać null - stąd typy bez `| None`."""
+
+    name: str = Field(None)  # pyright: ignore[reportAssignmentType]
+    email_address: str = Field(None)  # pyright: ignore[reportAssignmentType]
+    password: str = ""
+    all_sections: bool = Field(None)  # pyright: ignore[reportAssignmentType]
+    allowed_sections: AllowedSections = Field(None)  # pyright: ignore[reportAssignmentType]
+    all_statuses: bool = Field(None)  # pyright: ignore[reportAssignmentType]
+    allowed_status_ids: list[int] = Field(None)  # pyright: ignore[reportAssignmentType]
 
 
 class MemberOut(Schema):

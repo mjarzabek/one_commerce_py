@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from ninja import Field, Schema
-from pydantic import BeforeValidator, ConfigDict, WithJsonSchema
+from pydantic import BeforeValidator, ConfigDict, ValidationError, WithJsonSchema, model_validator
 
 from core.money import MoneyIn, MoneyOut, to_cents
 from core.schemas import BlankAsNone, OptionalId, error_message
@@ -114,7 +114,21 @@ class ProductListing(ProductFilters):
 
 
 class ProductPageQuery(ProductListing):
+    """Parametry z adresu. Adres może być stary albo wpisany ręcznie, więc nieprawidłowa wartość to nie błąd,
+    tylko wartość domyślna (akcje masowe - BulkIn - są ścisłe)."""
+
+    # „all” - świadomie wszystkie magazyny; pominięty - magazyn z zapamiętanego widoku.
+    warehouse_id: Annotated[int | Literal["all"] | None, BlankAsNone] = None
     page: int = Field(1, ge=1)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _defaults_for_invalid(cls, data, handler):
+        try:
+            return handler(data)
+        except ValidationError as error:
+            invalid = {e["loc"][0] for e in error.errors()}
+            return handler(data | {name: cls.model_fields[name].default for name in invalid})
 
 
 class BulkIn(ProductListing):

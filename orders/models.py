@@ -1,6 +1,6 @@
 """Zamówienia (Rails: app/models/orders/*.rb). Logika - orders/services/."""
 
-from typing import Literal, get_args
+from typing import Literal
 
 from django.conf import settings
 from django.db import models
@@ -34,8 +34,6 @@ class Status(TimestampedModel):
     """Status zamówienia zdefiniowany przez konto. Sam status niczego nie zmienia w magazynie.
     Dokładnie jeden status konta jest domyślny - dostają go nowe zamówienia."""
 
-    COLORS: tuple[StatusColor, ...] = get_args(StatusColor)
-
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     status_group = models.ForeignKey(
         StatusGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="statuses"
@@ -60,8 +58,6 @@ class Status(TimestampedModel):
 class CustomField(TimestampedModel):
     """Pole dodatkowe zamówienia, np. „Priorytet” (lista), „Prezent” (tak/nie). Wartości są w
     `Order.custom_fields` pod kluczem id pola. Typu nie zmieniamy po utworzeniu."""
-
-    KINDS: tuple[FieldKind, ...] = get_args(FieldKind)
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     name = models.CharField(max_length=255)

@@ -12,9 +12,11 @@ from ..schemas.settings import (
     CatalogIn,
     CatalogRow,
     CatalogsOut,
+    CatalogUpdateIn,
     CategoriesOut,
     CategoryIn,
     CategoryRow,
+    CategoryUpdateIn,
     GeneralOut,
     PriceGroupIn,
     PriceGroupRow,
@@ -73,9 +75,14 @@ def create_catalog(request, payload: CatalogIn):
 
 
 @router.patch("/catalogs/{catalog_id}", response=CatalogRow)
-def update_catalog(request, catalog_id: int, payload: CatalogIn):
+def update_catalog(request, catalog_id: int, payload: CatalogUpdateIn):
     catalog = get_object_or_404(selectors.catalogs(request.account), pk=catalog_id)
-    services.save_catalog(request.account, catalog, **payload.dict())
+    current = {
+        "name": catalog.name,
+        "warehouse_ids": list(catalog.warehouses.values_list("id", flat=True)),
+        "price_group_ids": list(catalog.price_groups.values_list("id", flat=True)),
+    }
+    services.save_catalog(request.account, catalog, **current | payload.dict(exclude_unset=True))
     return rows.catalog_rows(request.account).get(pk=catalog.pk)
 
 
@@ -161,26 +168,26 @@ def list_categories(request):
     }
 
 
-def _category_refs(request, payload: CategoryIn):
-    catalog = (
-        get_object_or_404(selectors.catalogs(request.account), pk=payload.catalog_id) if payload.catalog_id else None
-    )
-    parent = get_object_or_404(Category, account=request.account, pk=payload.parent_id) if payload.parent_id else None
+def _category_refs(request, catalog_id, parent_id):
+    catalog = get_object_or_404(selectors.catalogs(request.account), pk=catalog_id) if catalog_id else None
+    parent = get_object_or_404(Category, account=request.account, pk=parent_id) if parent_id else None
     return catalog, parent
 
 
 @router.post("/categories", response=CategoryRow)
 def create_category(request, payload: CategoryIn):
-    catalog, parent = _category_refs(request, payload)
+    catalog, parent = _category_refs(request, payload.catalog_id, payload.parent_id)
     category = services.save_category(request.account, None, name=payload.name, catalog=catalog, parent=parent)
     return rows.category_row(request.account, category.pk)
 
 
 @router.patch("/categories/{category_id}", response=CategoryRow)
-def update_category(request, category_id: int, payload: CategoryIn):
+def update_category(request, category_id: int, payload: CategoryUpdateIn):
     category = get_object_or_404(Category, account=request.account, pk=category_id)
-    catalog, parent = _category_refs(request, payload)
-    services.save_category(request.account, category, name=payload.name, catalog=catalog, parent=parent)
+    current = {"name": category.name, "catalog_id": category.catalog_id, "parent_id": category.parent_id}
+    fields = current | payload.dict(exclude_unset=True)
+    catalog, parent = _category_refs(request, fields["catalog_id"], fields["parent_id"])
+    services.save_category(request.account, category, name=fields["name"], catalog=catalog, parent=parent)
     return rows.category_row(request.account, category.pk)
 
 

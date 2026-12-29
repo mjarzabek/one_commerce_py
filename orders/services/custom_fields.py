@@ -14,8 +14,6 @@ from ..models import CustomField
 
 
 def create_custom_field(account, *, name, kind, options):
-    if kind not in CustomField.KINDS:
-        raise FormError({"kind": ["Wybierz typ pola"]})
     field = CustomField(
         account=account,
         name=clean_name(name),
@@ -28,10 +26,13 @@ def create_custom_field(account, *, name, kind, options):
     return save_unique(field)
 
 
-def update_custom_field(field, *, name, options):
-    """Typu nie zmieniamy - zapisane wartości mogłyby przestać mu odpowiadać."""
-    field.name = clean_name(name)
-    field.options = _field_options(field.kind, options)
+def update_custom_field(field, **changes):
+    """Zmienia tylko podane pola: `name`, `options`.
+    Typu nie zmieniamy - zapisane wartości mogłyby przestać mu odpowiadać."""
+    if "name" in changes:
+        field.name = clean_name(changes["name"])
+    if "options" in changes:
+        field.options = _field_options(field.kind, changes["options"])
     if field.kind == "select" and not field.options:
         raise FormError({"options": ["Podaj co najmniej jedną wartość listy"]})
     return save_unique(field)

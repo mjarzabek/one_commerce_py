@@ -6,12 +6,18 @@ jest w inventory/services.py - jak moduł `Inventory` w app/models/inventory.rb.
 Tabele mają te same nazwy co w Railsach (`inventory_*`).
 """
 
+from typing import Literal, get_args
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 
 from core.models import TimestampedModel
+
+# Typy używane też w schematach API.
+Currency = Literal["PLN", "EUR", "CZK", "USD", "GBP"]
+SourceKey = Literal["live", "ecommerce", "manual"]
 
 
 class Warehouse(TimestampedModel):
@@ -42,7 +48,7 @@ class Warehouse(TimestampedModel):
 class PriceGroup(TimestampedModel):
     """Grupa cenowa (np. „Detal PL”, „Allegro”, „EU” w EUR). Grupa domyślna konta obsługuje Live i zamówienia ręczne."""
 
-    CURRENCIES = ["PLN", "EUR", "CZK", "USD", "GBP"]
+    CURRENCIES: list[Currency] = list(get_args(Currency))
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="price_groups")
     name = models.CharField(max_length=255)
@@ -446,7 +452,7 @@ class SourceSetting(TimestampedModel):
     """Ustawienia źródła zamówień (live / ecommerce / manual): z którego magazynu schodzi towar
     i czy zamówienie rezerwuje go od razu (True), czy dopiero zdejmuje przy wysyłce."""
 
-    SOURCES = ["live", "ecommerce", "manual"]
+    SOURCES: list[SourceKey] = list(get_args(SourceKey))
 
     account = models.ForeignKey("accounts.Account", on_delete=models.CASCADE, related_name="+")
     source = models.CharField(max_length=20, choices=[(s, s) for s in SOURCES])

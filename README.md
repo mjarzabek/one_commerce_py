@@ -14,7 +14,7 @@ uv run manage.py createsuperuser  # opcjonalnie, do /admin/
 uv run manage.py runserver
 ```
 
-- Dokumentacja API (Swagger): http://localhost:8000/api/docs
+- Dokumentacja API (Swagger): http://localhost:8000/api/docs (przy `DEBUG=false` tylko dla osób z dostępem do `/admin/`)
 - Panel admina: http://localhost:8000/admin/
 
 ## Frontend (React)
@@ -83,5 +83,6 @@ Osoby konta (Ustawienia › Użytkownicy, tylko właściciel): `accounts/service
 
 Konwencja API: każdy endpoint ma `response=`, pola są w snake_case, a kwoty to tekst z kropką
 w obie strony (`"99.90"`, `core/money.py`; w bazie i serwisach - grosze). Na ekranie też kropka: `1 299.90 PLN`.
+`PATCH` zmienia tylko przesłane pola (`exclude_unset`), a null czyści pole, które może być puste.
 Akcje zwracają zmieniony zasób, usunięcie `204`. Nazwy wartości, komunikaty i adresy ekranów należą do frontendu.
 Błąd pola to `422 {"errors": {...}}` (`FormError`), a niedozwolona akcja to `409 {"detail": "…"}` (`ActionError`).
