@@ -1,7 +1,7 @@
 import pytest
 
 from accounts.tests.factories import AccountFactory, MembershipFactory
-from inventory import services
+from inventory import selectors, services
 from inventory.models import Catalog, Category, Movement, PriceGroup, Product, StockItem, Warehouse
 from licensing import services as licensing
 
@@ -68,8 +68,8 @@ def test_update_source(panel_client, account, setup):
 
     response = patch(panel_client, f"{BASE}/sources", {"source": "live", "enabled": False, "warehouse_id": other.id})
 
-    assert response.json() == {"message": "Zapisano ustawienia."}
-    assert services.source_settings(account)["live"] == {"enabled": False, "warehouse_id": other.id}
+    assert response.json() == {"enabled": False, "warehouse_id": other.id}
+    assert selectors.source_settings(account)["live"] == {"enabled": False, "warehouse_id": other.id}
     assert patch(panel_client, f"{BASE}/sources", {"source": "xxx"}).status_code == 422
 
 
@@ -104,7 +104,14 @@ def test_create_catalog_validation(panel_client, setup):
 
 def test_create_and_list_catalogs(panel_client, account, setup):
     payload = {"name": "Hurt", "warehouse_ids": [str(setup["warehouse"].id)], "price_group_ids": [setup["group"].id]}
-    assert post(panel_client, f"{BASE}/catalogs", payload).json() == {"message": "Dodano katalog."}
+    created = post(panel_client, f"{BASE}/catalogs", payload).json()
+    assert created == {
+        "id": created["id"],
+        "name": "Hurt",
+        "products": 0,
+        "warehouse_ids": [setup["warehouse"].id],
+        "price_group_ids": [setup["group"].id],
+    }
     assert post(panel_client, f"{BASE}/catalogs", payload).json()["errors"] == {"name": ["Ta nazwa jest już zajęta"]}
 
     make_product(account, setup["catalog"])
@@ -144,7 +151,7 @@ def test_delete_catalog_rules(panel_client, account, setup):
         "detail": "Nie można usunąć katalogu z produktami."
     }
 
-    assert panel_client.delete(f"{BASE}/catalogs/{catalog.id}").status_code == 200
+    assert panel_client.delete(f"{BASE}/catalogs/{catalog.id}").status_code == 204
     assert not Catalog.objects.filter(pk=catalog.id).exists()
 
 
@@ -157,9 +164,7 @@ def test_warehouses_crud(panel_client, account, setup):
     assert shop.position == 1
 
     assert patch(panel_client, f"{BASE}/warehouses/{shop.id}", {"name": "Magazyn główny"}).status_code == 422
-    assert patch(panel_client, f"{BASE}/warehouses/{shop.id}", {"strict_control": True}).json() == {
-        "message": "Włączono ścisłą kontrolę."
-    }
+    assert patch(panel_client, f"{BASE}/warehouses/{shop.id}", {"strict_control": True}).json()["strict_control"]
     shop.refresh_from_db()
     assert shop.strict_control
 
@@ -169,7 +174,7 @@ def test_warehouses_crud(panel_client, account, setup):
         ("Sklep", []),
     ]
 
-    assert panel_client.delete(f"{BASE}/warehouses/{shop.id}").status_code == 200
+    assert panel_client.delete(f"{BASE}/warehouses/{shop.id}").status_code == 204
 
 
 def test_delete_warehouse_rules(panel_client, account, setup):
@@ -207,13 +212,11 @@ def test_price_groups(panel_client, account, setup):
     assert post(panel_client, f"{BASE}/prices", {"name": "EU", "currency": "EUR"}).status_code == 200
     eu = PriceGroup.objects.get(account=account, name="EU")
 
-    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"default": True}).json() == {
-        "message": "Ustawiono domyślną grupę cenową."
-    }
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"default": True}).json()["default"]
     assert list(PriceGroup.objects.filter(account=account, default=True)) == [eu]
 
     data = panel_client.get(f"{BASE}/prices").json()
-    assert [g["name"] for g in data["priceGroups"]] == ["EU", "Detal"]
+    assert [g["name"] for g in data["price_groups"]] == ["EU", "Detal"]
     assert data["currencies"] == PriceGroup.CURRENCIES
 
     assert panel_client.delete(f"{BASE}/prices/{eu.id}").json() == {
@@ -223,6 +226,24 @@ def test_price_groups(panel_client, account, setup):
     assert (
         "jedyna grupa cenowa katalogu „Domyślny”" in panel_client.delete(f"{BASE}/prices/{detal.id}").json()["detail"]
     )
+
+
+def test_new_records_go_to_the_end_after_deletion(account, setup):
+    """Pozycja liczona z liczby rekordów powtórzyłaby się po usunięciu."""
+    first, second = (services.create_price_group(account, name, "PLN") for name in ("A", "B"))
+    first.delete()
+    assert services.create_price_group(account, "C", "PLN").position > second.position
+
+
+def test_price_group_update_keeps_omitted_fields(panel_client, account, setup):
+    eu = services.create_price_group(account, "EU", "EUR")
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"name": "Europa"}).status_code == 200
+    eu.refresh_from_db()
+    assert (eu.name, eu.currency) == ("Europa", "EUR")
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"currency": "CZK"}).status_code == 200
+    eu.refresh_from_db()
+    assert (eu.name, eu.currency) == ("Europa", "CZK")
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"name": ""}).status_code == 422
 
 
 # --- Kategorie ----------------------------------------------------------------------------------
@@ -240,8 +261,8 @@ def test_categories_tree(panel_client, account, setup):
 
     data = panel_client.get(f"{BASE}/categories").json()
     assert [(c["path"], c["source"]) for c in data["categories"]] == [
-        ("Odzież", "Ręczna"),
-        ("Odzież › Sukienki", "Ręczna"),
+        ("Odzież", "manual"),
+        ("Odzież › Sukienki", "manual"),
     ]
 
     # Duplikat w tym samym miejscu drzewa - bez względu na wielkość liter.
@@ -265,9 +286,7 @@ def test_categories_tree(panel_client, account, setup):
     assert panel_client.delete(f"{BASE}/categories/{clothes.id}").status_code == 409
 
     product = make_product(account, catalog, category=dresses)
-    assert panel_client.delete(f"{BASE}/categories/{dresses.id}").json() == {
-        "message": "Usunięto kategorię „Sukienki”."
-    }
+    assert panel_client.delete(f"{BASE}/categories/{dresses.id}").status_code == 204
     product.refresh_from_db()
     assert product.category is None
 
@@ -286,3 +305,20 @@ def test_category_catalog_change_rules(panel_client, account, setup):
 
 def test_product_ids_start_high(account, setup):
     assert make_product(account, setup["catalog"]).id >= Product.PRODUCT_ID_START
+
+
+def test_counters_are_not_multiplied(panel_client, account, setup):
+    """Liczniki z annotate: dwa produkty w dwóch magazynach i grupach nie mogą się przemnożyć."""
+    catalog, warehouse, group = setup["catalog"], setup["warehouse"], setup["group"]
+    shop = services.create_warehouse(account, "Sklep")
+    catalog.warehouses.add(shop)
+    catalog.price_groups.add(services.create_price_group(account, "Hurt", "PLN"))
+    for sku in ("A", "B"):
+        product = make_product(account, catalog, sku=sku)
+        services.set_price(product, group.id, 100)
+        for place in (warehouse, shop):
+            StockItem.objects.create(account=account, warehouse=place, product=product, on_hand=3)
+
+    assert [c["products"] for c in panel_client.get(f"{BASE}/catalogs").json()["catalogs"]] == [2]
+    assert [w["units"] for w in panel_client.get(f"{BASE}/warehouses").json()["warehouses"]] == [6, 6]
+    assert [g["priced"] for g in panel_client.get(f"{BASE}/prices").json()["price_groups"]] == [2, 0]

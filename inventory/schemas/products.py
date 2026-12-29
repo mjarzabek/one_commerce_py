@@ -1,107 +1,194 @@
 """Schematy produktów i wariantów: lista, karta, historia, akcje."""
 
+import re
 from datetime import datetime
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal
 
-from ninja import Schema
-from pydantic import ConfigDict
+from ninja import Field, Schema
+from pydantic import BeforeValidator, ConfigDict, WithJsonSchema
 
+from core.money import MoneyIn, MoneyOut, to_cents
+from core.schemas import BlankAsNone, OptionalId, error_message
+
+from ..models import Movement, Product
 from .settings import Option, PriceGroupOption
 
-Text = str | int | float | None
+# --- Zapis karty --------------------------------------------------------------------------------
+
+MAX_STOCK = 1_000_000_000  # z zapasem na rezerwacje - kolumny ze stanem to IntegerField
+MAX_DIMENSION = 1_000_000  # cm albo kg
+
+ShortText = Annotated[str, Field(max_length=255), error_message("Wpisz najwyżej 255 znaków")]
+TaxRate = Annotated[int, Field(ge=0, le=100), error_message("Stawka VAT musi być w zakresie 0-100")]
+Dimension = Annotated[Decimal, Field(ge=0, le=MAX_DIMENSION), error_message("Podaj liczbę, np. 12,5")]
+Stock = Annotated[int, Field(ge=0, le=MAX_STOCK), error_message("Podaj stan (0 lub więcej)")]
 
 
 class ParameterIn(Schema):
-    name: str | None = ""
-    value: str | None = ""
+    name: str = ""
+    value: str = ""
 
 
 class CardIn(Schema):
-    """Pola karty produktu albo wariantu. Pola pominięte nie są zmieniane;
+    """Karta produktu albo wariantu. Pola pominięte nie są zmieniane;
     u wariantu null w polu dziedziczonym = wartość z produktu głównego."""
 
-    name: str | None = None
-    sku: str | None = None
-    ean: str | None = None
-    manufacturer: str | None = None
-    category_id: Text = None
+    name: ShortText | None = None
+    sku: ShortText | None = None
+    ean: ShortText | None = None
+    manufacturer: ShortText | None = None
+    category_id: int | None = None
     description: str | None = None
     description_extra_1: str | None = None
     description_extra_2: str | None = None
     description_extra_3: str | None = None
-    status: str | None = None
-    tax_rate: Text = None
-    length_cm: Text = None
-    width_cm: Text = None
-    height_cm: Text = None
-    weight_kg: Text = None
-    price_inputs: dict[str, Text] | None = None
+    status: Product.Status | None = None
+    tax_rate: TaxRate | None = None
+    length_cm: Dimension | None = None
+    width_cm: Dimension | None = None
+    height_cm: Dimension | None = None
+    weight_kg: Dimension | None = None
     parameters: list[ParameterIn] | None = None
+    # {price_group_id: cena}, null usuwa cenę z grupy
+    prices: dict[int, MoneyIn | None] = {}
+    # {warehouse_id: sztuki „na stanie”}
+    stock: dict[int, Stock] = {}
+
+
+class ProductCreateIn(CardIn):
     catalog_id: int | None = None
 
 
-class ProductIn(Schema):
-    product: CardIn
-    stock: dict[str, Text] | None = None
+# --- Parametry listy ----------------------------------------------------------------------------
 
 
-class VariantIn(Schema):
-    variant: CardIn
-    stock: dict[str, Text] | None = None
+def _filter_text(value):
+    return (value.strip() or None) if isinstance(value, str) else value
 
 
-class CreatedOut(Schema):
-    message: str
-    id: int
+def _filter_cents(value):
+    """Kwota wpisana w filtr może mieć odstępy i przecinek („1 299,90”), bo trafia do adresu bez zmian."""
+    if isinstance(value, str):
+        value = re.sub(r"\s", "", value).replace(",", ".")
+    return None if value in (None, "") else to_cents(value)
 
 
-class BulkIn(Schema):
-    """Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy jako pola extra)."""
+def _digits_to_int(value):
+    """Literal nie zamienia tekstu z adresu („25”) na liczbę."""
+    return int(value) if isinstance(value, str) and value.isdecimal() else value
 
-    model_config = ConfigDict(extra="allow")
 
-    operation: str
-    new_status: str | None = None
+FilterText = Annotated[str | None, BeforeValidator(_filter_text)]
+FilterCents = Annotated[
+    int | None,
+    BeforeValidator(_filter_cents),
+    WithJsonSchema({"anyOf": [{"type": "string", "example": "99.90"}, {"type": "null"}]}),
+]
+FilterNumber = Annotated[int | None, BlankAsNone]
+
+
+class ProductFilters(Schema):
+    """Które produkty. Produkt wariantowy pasuje, gdy pasuje on albo którykolwiek wariant."""
+
+    q: FilterText = None
+    sku: FilterText = None
+    ean: FilterText = None
+    price_min: FilterCents = None
+    price_max: FilterCents = None
+    stock_min: FilterNumber = None
+    stock_max: FilterNumber = None
+    status: Annotated[Product.Status | None, BlankAsNone] = None
+    kind: Annotated[Literal["simple", "variants"] | None, BlankAsNone] = None
+
+
+class ProductListing(ProductFilters):
+    """Które produkty i jak pokazane. Magazyn i grupa cenowa decydują, z czego liczone są „Stan” i „Cena”."""
+
+    catalog_id: OptionalId = None
+    warehouse_id: OptionalId = None
+    price_group_id: OptionalId = None
+    sort: Literal["id", "name", "sku", "price", "stock", "created_at"] = "name"
+    dir: Literal["asc", "desc"] = "asc"
+    per: Annotated[Literal[25, 50, 100], BeforeValidator(_digits_to_int)] = 50
+
+
+class ProductPageQuery(ProductListing):
+    page: int = Field(1, ge=1)
+
+
+class BulkIn(ProductListing):
+    """Akcja na zaznaczonych (`ids`) albo wszystkich pasujących do listy (`all` + parametry listy).
+
+    Nieznane pole to błąd: pominięty filtr objąłby akcją więcej produktów, niż widać na liście."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["delete", "status"]
+    new_status: Product.Status | None = None
     ids: list[int] = []
     all: bool = False
     excluded_ids: list[int] = []
 
 
+class BulkOut(Schema):
+    count: int
+
+
+# --- Edycja z listy i pojedyncze akcje ----------------------------------------------------------
+
+
 class PriceIn(Schema):
     price_group_id: int
-    price: Text = None
+    price: MoneyIn | None  # null usuwa cenę z grupy
+
+
+class PriceOut(Schema):
+    price_group_id: int
+    price: MoneyOut | None
 
 
 class AvailableIn(Schema):
     warehouse_id: int
-    available: Text = None
+    available: Stock
+
+
+class StockLevelOut(Schema):
+    warehouse_id: int
+    on_hand: int
+    reserved: int
+    available: int
 
 
 class ImagePositionIn(Schema):
     position: int
 
 
+class ReservationStatusOut(Schema):
+    id: int
+    # Nie Reservation.Status: w OpenAPI typ o nazwie „Status” to już status produktu.
+    status: Literal["active", "fulfilled", "released"]
+
+
 # --- Lista --------------------------------------------------------------------------------------
 
 
-class ProductRowBase(Schema):
+class VariantRowOut(Schema):
+    """`price_min` i `price_max` - najniższa i najwyższa cena wariantów; przy jednym produkcie takie same."""
+
     id: int
     name: str
     sku: str | None
     ean: str | None
-    price: str | None
+    price_min: MoneyOut | None
+    price_max: MoneyOut | None
     stock: int
-    sellable: bool
     reserved: int
-    priceInput: str | None
+    sellable: bool
 
 
-class VariantRowOut(ProductRowBase):
-    pass
-
-
-class ProductRowOut(ProductRowBase):
-    status: str
+class ProductRowOut(VariantRowOut):
+    status: Product.Status
     image: str | None
     variants: list[VariantRowOut]
 
@@ -132,14 +219,13 @@ class ListWarehouse(Option):
 class ProductListOut(Schema):
     products: list[ProductRowOut]
     pagination: PaginationOut
-    filterSchema: list[dict]
     filters: dict[str, str]
     view: ListViewOut
     catalogs: list[Option]
     catalog: Option
     warehouses: list[ListWarehouse]
-    statuses: dict[str, str]
-    priceGroups: list[PriceGroupOption]
+    price_groups: list[PriceGroupOption]
+    currency: str  # waluta grupy, z której są ceny
 
 
 # --- Karta --------------------------------------------------------------------------------------
@@ -156,6 +242,14 @@ class ImageOut(Schema):
     name: str
 
 
+class ImagesAddedOut(Schema):
+    """`errors` - odrzucone pliki („plik.jpg: jest za duży…”)."""
+
+    images: list[ImageOut]
+    added: int
+    errors: list[str]
+
+
 class FormPriceGroup(PriceGroupOption):
     default: bool
 
@@ -169,18 +263,18 @@ class CategoryOption(Schema):
 class InheritableFields(Schema):
     """Pola, które wariant dziedziczy; null = wartość z produktu głównego."""
 
-    tax_rate: str
+    tax_rate: int | None
     parameters: list[ParameterOut]
-    manufacturer: str
-    category_id: str
+    manufacturer: str | None
+    category_id: int | None
     description: str | None
     description_extra_1: str | None
     description_extra_2: str | None
     description_extra_3: str | None
-    length_cm: str
-    width_cm: str
-    height_cm: str
-    weight_kg: str
+    length_cm: str | None
+    width_cm: str | None
+    height_cm: str | None
+    weight_kg: str | None
 
 
 class CardOut(InheritableFields):
@@ -189,11 +283,11 @@ class CardOut(InheritableFields):
     id: int | None
     catalog_id: int
     name: str
-    sku: str
-    ean: str
-    status: str
-    prices: dict[str, str | None]
-    hasVariants: bool
+    sku: str | None
+    ean: str | None
+    status: Product.Status
+    prices: dict[int, MoneyOut | None]
+    has_variants: bool
 
 
 class InheritedOut(InheritableFields):
@@ -216,7 +310,7 @@ class MovementOut(Schema):
     quantity: int
     before: int
     after: int
-    reason: str
+    reason: Movement.Reason
     warehouse: str | None
     description: str | None
     user: str | None
@@ -224,12 +318,14 @@ class MovementOut(Schema):
 
 
 class PriceChangeOut(Schema):
+    """`before` = null - ceny nie było, `after` = null - cena usunięta."""
+
     id: int
     product: str | None
-    priceGroup: str
-    before: str | None
-    after: str
-    direction: Literal["set", "up", "down"]
+    price_group: str
+    currency: str
+    before: MoneyOut | None
+    after: MoneyOut | None
     user: str | None
     created_at: datetime
 
@@ -247,15 +343,18 @@ class ActivityOut(Schema):
     """Historia i rezerwacje; `product` - nazwa wariantu, gdy to karta produktu z wariantami."""
 
     movements: list[MovementOut]
-    priceChanges: list[PriceChangeOut]
+    price_changes: list[PriceChangeOut]
     reservations: list[ReservationOut]
     limit: int
 
 
 class SummaryOut(Schema):
+    """Wartości wyliczone z wariantów albo produktu prostego; ceny z domyślnej grupy katalogu."""
+
     available: int
-    price: str | None
-    priceGroup: str
+    price_min: MoneyOut | None
+    price_max: MoneyOut | None
+    price_group: PriceGroupOption
 
 
 class LevelOut(Schema):
@@ -268,9 +367,9 @@ class CardVariantOut(Schema):
     name: str
     sku: str | None
     ean: str | None
-    price: str | None
+    price: MoneyOut | None
     available: int
-    levels: dict[str, LevelOut]
+    levels: dict[int, LevelOut]
 
 
 class FormOut(Schema):
@@ -278,31 +377,25 @@ class FormOut(Schema):
 
     catalog: Option
     categories: list[CategoryOption]
-    priceGroups: list[FormPriceGroup]
-    statuses: dict[str, str]
-    taxRates: list[str]
+    price_groups: list[FormPriceGroup]
+    tax_rates: list[int]
 
 
 class ProductFormOut(FormOut):
     product: CardOut
     catalogs: list[Option]
-    catalogPriceGroups: dict[str, list[int]]
+    catalog_price_groups: dict[int, list[int]]
 
 
 class ProductCardOut(ProductFormOut):
+    """Produkt z wariantami nie ma własnego stanu (`stock` = null), za to listę wariantów i ich stanów
+    w magazynach (`warehouses`)."""
+
     images: list[ImageOut]
     activity: ActivityOut
-    reservationsEnabled: bool
+    reservations_enabled: bool
     summary: SummaryOut
-
-
-class SimpleProductCardOut(ProductCardOut):
-    stock: StockOut
-
-
-class VariantProductCardOut(ProductCardOut):
-    """Produkt z wariantami: bez własnego stanu, za to z listą wariantów i ich stanami w magazynach."""
-
+    stock: StockOut | None
     variants: list[CardVariantOut]
     warehouses: list[Option]
 
@@ -323,5 +416,5 @@ class VariantCardOut(VariantFormOut):
     images: list[ImageOut]
     stock: StockOut
     activity: ActivityOut
-    reservationsEnabled: bool
+    reservations_enabled: bool
     siblings: list[Option]

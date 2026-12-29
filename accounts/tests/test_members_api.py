@@ -1,10 +1,13 @@
-"""Ustawienia › Użytkownicy (Rails: spec/requests/accounts/members_spec.rb)."""
+"""Ustawienia › Użytkownicy."""
+
+import pytest
 
 from accounts.models import Membership, User
 from accounts.tests.factories import MembershipFactory
 from orders.models import Status
 
 URL = "/api/settings/users"
+GOOD_PASSWORD = "sznurek-47-kubek"
 
 
 def send(client, method, url, data=None):
@@ -29,12 +32,12 @@ def test_add_update_remove_member(panel_client, account):
         "allowed_status_ids": [status.id],
     }
     assert set(send(panel_client, "post", URL, payload).json()["errors"]) == {"password"}
-    assert send(panel_client, "post", URL, payload | {"password": "password123"}).status_code == 200
+    assert send(panel_client, "post", URL, payload | {"password": GOOD_PASSWORD}).status_code == 200
     membership = Membership.objects.get(user__email_address="piotr@example.com")
     assert (membership.allowed_sections, membership.allowed_status_ids) == (["orders"], [status.id])
 
     response = send(
-        panel_client, "post", URL, payload | {"password": "password123", "email_address": "piotr@example.com"}
+        panel_client, "post", URL, payload | {"password": GOOD_PASSWORD, "email_address": "piotr@example.com"}
     )
     assert response.json()["errors"]["email_address"] == ["Użytkownik z tym e-mailem już istnieje"]
     response = send(panel_client, "patch", f"{URL}/{membership.id}", payload | {"allowed_status_ids": [999999]})
@@ -44,7 +47,7 @@ def test_add_update_remove_member(panel_client, account):
     assert [m["role"] for m in data["members"]] == ["owner", "member"]
     owner_id = data["members"][0]["id"]
     assert send(panel_client, "delete", f"{URL}/{owner_id}").status_code == 409
-    assert send(panel_client, "delete", f"{URL}/{membership.id}").status_code == 200
+    assert send(panel_client, "delete", f"{URL}/{membership.id}").status_code == 204
     assert not User.objects.filter(email_address="piotr@example.com").exists()
 
 
@@ -61,3 +64,9 @@ def test_member_with_deleted_status_can_be_saved(panel_client, account):
     assert send(panel_client, "patch", f"{URL}/{membership.id}", payload).status_code == 200
     membership.refresh_from_db()
     assert membership.allowed_status_ids == [kept.id]
+
+
+@pytest.mark.parametrize("password", ["", "krotkie", "password123", "8374650192", "piotr@example.com"])
+def test_weak_password_is_rejected(panel_client, password):
+    payload = {"name": "Piotr", "email_address": "piotr@example.com", "password": password}
+    assert set(send(panel_client, "post", URL, payload).json()["errors"]) == {"password"}

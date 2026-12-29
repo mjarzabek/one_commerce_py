@@ -11,7 +11,7 @@ import {
 import { withPageData } from "@/lib/page-data"
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { Head } from "@/components/head"
-import { router } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { FolderPlusIcon, PencilIcon, PlusIcon, StarIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
@@ -33,8 +33,6 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { plural } from "@/lib/plural"
 import { cn } from "@/lib/utils"
 
-type Props = { tree: StatusTree; colors: StatusColor[] }
-
 type DialogForm = {
   data: Record<string, string | string[] | boolean>
   setData: (key: string, value: string | string[] | boolean) => void
@@ -44,9 +42,9 @@ type DialogForm = {
 // Wartość „Bez grupy” w selekcie (Base UI Select nie przyjmuje pustej wartości) - wysyłana jako "".
 const NO_GROUP = "none"
 const BASE = "/orders/settings"
-const patch = (url: string, data: Record<string, string> = {}) => router.patch(url, data, { preserveScroll: true })
+const COLORS = Object.keys(STATUS_COLOR_LABELS) as StatusColor[]
 
-function OrdersSettingsStatuses({ tree, colors }: Props) {
+function OrdersSettingsStatuses(tree: StatusTree) {
   // Pola okna statusu: grupa i kolor.
   const statusFields = ({ data, setData, errors }: DialogForm) => (
     <>
@@ -68,7 +66,7 @@ function OrdersSettingsStatuses({ tree, colors }: Props) {
       <Field data-invalid={!!errorText(errors, "color")}>
         <FieldLabel>Kolor</FieldLabel>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kolor">
-          {colors.map((color) => (
+          {COLORS.map((color) => (
             <button
               key={color}
               type="button"
@@ -101,6 +99,7 @@ function OrdersSettingsStatuses({ tree, colors }: Props) {
             <NameDialog
               title="Nowa grupa statusów"
               action={`${BASE}/groups`}
+              success={(group) => `Dodano grupę „${group.name}”.`}
               initial={{ name: "" }}
               submitLabel="Dodaj grupę"
               trigger={
@@ -113,6 +112,7 @@ function OrdersSettingsStatuses({ tree, colors }: Props) {
             <NameDialog
               title="Nowy status"
               action={`${BASE}/statuses`}
+              success={(status) => `Dodano status „${status.name}”.`}
               initial={{
                 name: "",
                 status_group_id: tree.groups[0] ? String(tree.groups[0].id) : "",
@@ -177,6 +177,7 @@ function StatusBoard({ tree, fields }: { tree: StatusTree; fields: (form: Dialog
   const [active, setActive] = useState<DragData | null>(null)
   const snapshot = useRef(layout)
   const sensors = useSortableSensors()
+  const action = useAction()
   useEffect(() => setLayout(toLayout(tree)), [tree])
 
   const groups = new Map(tree.groups.map((group) => [group.id, group]))
@@ -237,13 +238,14 @@ function StatusBoard({ tree, fields }: { tree: StatusTree; fields: (form: Dialog
     setLayout(next)
     if (JSON.stringify(next) === JSON.stringify(snapshot.current)) return
 
-    router.patch(
+    void action.run(
+      "patch",
       `${BASE}/statuses/reorder`,
       {
         groups: next.groups,
         sections: [NONE, ...next.groups.map(String)].map((key) => ({ status_group_id: key === NONE ? null : Number(key), statuses: next.sections[key] ?? [] })),
       },
-      { preserveScroll: true, preserveState: true, onError: () => setLayout(snapshot.current) },
+      { onError: () => setLayout(snapshot.current) },
     )
   }
 
@@ -407,6 +409,7 @@ function SortableStatus({ status, fields }: { status: OrderStatus; fields: (form
 function StatusActions({ status, fields }: { status: OrderStatus; fields: (form: DialogForm) => React.ReactNode }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
   const close = (open: boolean) => !open && setDialog(null)
+  const action = useAction()
   const count = status.count ?? 0
   const url = `${BASE}/statuses/${status.id}`
 
@@ -423,7 +426,7 @@ function StatusActions({ status, fields }: { status: OrderStatus; fields: (form:
             label: "Ustaw jako domyślny",
             icon: StarIcon,
             hidden: status.default,
-            onSelect: () => patch(`${url}/default`),
+            onSelect: () => void action.run("patch", `${url}/default`, undefined, { success: `Nowe zamówienia dostaną status „${status.name}”.` }),
           },
           {
             label: "Usuń",
@@ -439,6 +442,7 @@ function StatusActions({ status, fields }: { status: OrderStatus; fields: (form:
         onOpenChange={close}
         title={`Status „${status.name}”`}
         action={url}
+        success="Zapisano status."
         method="patch"
         initial={{
           name: status.name,
@@ -454,6 +458,7 @@ function StatusActions({ status, fields }: { status: OrderStatus; fields: (form:
         title={`Usunąć status „${status.name}”?`}
         description={count > 0 ? `Status ma ${count} ${plural(count, ordersWord)}.` : "Żadne zamówienie nie ma tego statusu."}
         url={url}
+        success={`Usunięto status „${status.name}”.`}
       />
     </>
   )
@@ -482,16 +487,17 @@ function GroupActions({ group }: { group: StatusGroup }) {
           },
         ]}
       />
-      <NameDialog open={dialog === "edit"} onOpenChange={close} title={`Grupa „${group.name}”`} action={url} method="patch" initial={{ name: group.name }} />
+      <NameDialog open={dialog === "edit"} onOpenChange={close} title={`Grupa „${group.name}”`} action={url} success="Zapisano grupę." method="patch" initial={{ name: group.name }} />
       <ConfirmDelete
         open={dialog === "delete"}
         onOpenChange={close}
         title={`Usunąć grupę „${group.name}”?`}
         description={group.statuses.length > 0 ? "Statusy z tej grupy zostaną bez grupy. Zamówienia nie zmienią statusu." : "Grupa jest pusta."}
         url={url}
+        success={`Usunięto grupę „${group.name}”.`}
       />
     </>
   )
 }
 
-export default withPageData<Props>("/orders/settings/statuses", OrdersSettingsStatuses)
+export default withPageData<StatusTree>("/orders/settings/statuses", OrdersSettingsStatuses)

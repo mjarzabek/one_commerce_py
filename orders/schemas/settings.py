@@ -2,23 +2,13 @@
 
 from ninja import Schema
 
-from ..models import StatusColor
-from .orders import CustomFieldOut, StatusTreeOut
-
-
-class StatusSettingsOut(Schema):
-    tree: StatusTreeOut
-    colors: list[StatusColor]
+from .orders import CustomFieldOut
 
 
 class StatusIn(Schema):
     name: str = ""
     color: str | None = None
     status_group_id: int | None = None
-
-
-class NameIn(Schema):
-    name: str = ""
 
 
 class SectionIn(Schema):
@@ -37,7 +27,6 @@ class CustomFieldRowOut(CustomFieldOut):
 
 class FieldSettingsOut(Schema):
     fields: list[CustomFieldRowOut]
-    kinds: dict[str, str]
 
 
 class FieldIn(Schema):

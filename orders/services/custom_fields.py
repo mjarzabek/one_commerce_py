@@ -8,9 +8,9 @@ from django.db import connection, transaction
 
 from core.errors import FormError
 from core.names import clean_name, save_unique
+from core.ordering import apply_order, next_position
 
 from ..models import CustomField
-from .ordering import next_position
 
 
 def create_custom_field(account, *, name, kind, options):
@@ -21,7 +21,7 @@ def create_custom_field(account, *, name, kind, options):
         name=clean_name(name),
         kind=kind,
         options=_field_options(kind, options),
-        position=next_position(CustomField, account),
+        position=next_position(CustomField.objects.filter(account=account)),
     )
     if kind == "select" and not field.options:
         raise FormError({"options": ["Podaj co najmniej jedną wartość listy"]})
@@ -35,6 +35,11 @@ def update_custom_field(field, *, name, options):
     if field.kind == "select" and not field.options:
         raise FormError({"options": ["Podaj co najmniej jedną wartość listy"]})
     return save_unique(field)
+
+
+@transaction.atomic
+def reorder_custom_fields(account, ids):
+    apply_order(CustomField.objects.filter(account=account), ids)
 
 
 @transaction.atomic

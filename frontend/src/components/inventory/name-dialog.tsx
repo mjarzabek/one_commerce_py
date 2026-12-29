@@ -18,6 +18,7 @@ export function NameDialog({
   title,
   description,
   action: url,
+  success,
   method = "post",
   initial,
   submitLabel = "Zapisz",
@@ -29,6 +30,7 @@ export function NameDialog({
   title: string
   description?: string
   action: string
+  success: string | ((saved: { name: string }) => string)
   method?: "post" | "patch"
   initial: Values & { name: string }
   submitLabel?: string
@@ -37,10 +39,10 @@ export function NameDialog({
   const [innerOpen, setInnerOpen] = useState(false)
   const open = controlledOpen ?? innerOpen
   const setOpen = (next: boolean) => (onOpenChange ? onOpenChange(next) : setInnerOpen(next))
-  // Stan formularza (Inertia: useForm) - wysyłany do API pod adresem `action` (np. /inventory/settings/catalogs).
+  // Stan formularza - wysyłany do API pod adresem `action` (np. /inventory/settings/catalogs).
   const [data, setFormData] = useState<Values>(initial)
   const action = useAction()
-  const errors = action.errors as FormErrors
+  const { errors } = action
   const setData = (key: string, value: Values[string]) => setFormData((current) => ({ ...current, [key]: value }))
 
   // Przy każdym otwarciu formularz startuje od wartości początkowych.
@@ -53,7 +55,7 @@ export function NameDialog({
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    void action.run(method, url, data, { onSuccess: () => setOpen(false) })
+    void action.run<{ name: string }>(method, url, data, { success, onSuccess: () => setOpen(false) })
   }
 
   return (

@@ -1,5 +1,4 @@
-// Schemat filtrów przysyłany z serwera (np. Inventory::ProductSearch::FILTERS).
-// Nowy filtr po stronie serwera pojawia się w panelu i w chipach bez zmian we frontendzie.
+// Opis filtrów listy - z niego rysują się panel filtrów i chipy. `params` to nazwy parametrów API.
 export type FilterSchema = {
   key: string
   label: string

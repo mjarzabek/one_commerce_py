@@ -9,9 +9,9 @@ create_from(account, source="live", external_id="cart-42",
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
+from core.money import DEFAULT_TAX_RATE
 from customers import services as customers
-from inventory import products as inventory_products
-from inventory import services as inventory
+from inventory import selectors as inventory
 from inventory import stock
 
 from ..models import Item, Order, Status, StatusChange
@@ -68,7 +68,7 @@ def create_from(
     try:
         with transaction.atomic():
             buyer = _resolve_customer(account, customer)
-            price_group = price_group or inventory_products.default_price_group_for(
+            price_group = price_group or inventory.default_price_group_for(
                 account, [i.get("product_id") for i in items]
             )
             order = Order(
@@ -156,7 +156,7 @@ def _build_items(account, order, items, price_group):
     if not items:
         raise ValueError("Zamówienie musi mieć co najmniej jedną pozycję")
     ids = [i["product_id"] for i in items if i.get("product_id")]
-    found = {p.id: p for p in inventory_products.find_products(account, ids=ids, price_group=price_group)}
+    found = {p.id: p for p in inventory.find_products(account, ids=ids, price_group=price_group)}
     built = []
     for data in items:
         if data.get("product_id"):
@@ -184,7 +184,7 @@ def _build_items(account, order, items, price_group):
                 name=data["name"],
                 quantity=data["quantity"],
                 unit_price_cents=data["unit_price_cents"],
-                tax_rate=data.get("tax_rate", 23),
+                tax_rate=data.get("tax_rate", DEFAULT_TAX_RATE),
             )
         built.append(item)
     return built

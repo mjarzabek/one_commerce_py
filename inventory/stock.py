@@ -13,7 +13,7 @@ trafia ona do rezerwacji i historii ruchów.
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Sum
 
-from .models import CatalogWarehouse, Movement, Product, Reservation, StockItem, Warehouse
+from .models import CatalogWarehouse, Movement, Product, Reservation, SourceSetting, StockItem, Warehouse
 
 
 class InsufficientStock(Exception):
@@ -72,8 +72,6 @@ def stock_levels(account, product_ids):
 
 
 def reservations_enabled(account, source):
-    from .models import SourceSetting
-
     setting = SourceSetting.objects.filter(account=account, source=source).first()
     return setting is None or setting.enabled
 

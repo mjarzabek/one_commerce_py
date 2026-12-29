@@ -1,8 +1,10 @@
 """Karta produktu i wariantu: pola formularza, zdjęcia, stany, historia, rezerwacje."""
 
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 
-from .. import services, stock
+from .. import stock
 from ..models import (
     DESCRIPTIONS,
     DIMENSIONS,
@@ -10,178 +12,140 @@ from ..models import (
     Movement,
     PriceChange,
     PriceGroup,
-    Product,
     Reservation,
     StockItem,
     Warehouse,
 )
-from ..money import format_money_input, format_price, price_range
+from . import config
+from .product_list import price_range
 
 HISTORY_LIMIT = 50
 
 
 def product_card(product):
-    """Karta istniejącego produktu. Produkt z wariantami pokazuje tylko wartości wyliczone z wariantów (`summary`)."""
+    """Karta istniejącego produktu. Produkt z wariantami nie ma własnego stanu ani cen - pokazuje je z wariantów."""
     account = product.account
-    group = services.default_price_group(account, product.catalog)
-    props = product_form(account, product) | {
-        "images": _images(product),
+    group = config.default_price_group(account, product.catalog)
+    variants = list(product.variants.all()) if product.has_variants else []
+    warehouses = list(config.warehouses(account, product.catalog)) if variants else []
+    price_min, price_max = price_range([p.price_cents_in(group.id) for p in variants or [product]])
+    return product_form(account, product) | {
+        "images": product_images(product),
         "activity": _activity(product),
-        "reservationsEnabled": _reservations_enabled(account),
+        "reservations_enabled": _reservations_enabled(account),
+        "stock": None if variants else _stock(product),
+        "variants": _variants(account, variants, warehouses, group),
+        "warehouses": warehouses,
+        "summary": {
+            "available": stock.available(account, [product.id])[product.id],
+            "price_min": price_min,
+            "price_max": price_max,
+            "price_group": group,
+        },
     }
-    if product.has_variants:
-        variants = list(product.variants.all())
-        ids = [v.id for v in variants]
-        warehouses = list(services.warehouses(account, product.catalog))
-        levels = stock.stock_levels(account, ids)
-        available = stock.available(account, ids)
-        props["variants"] = [
-            {
-                "id": v.id,
-                "name": v.name,
-                "sku": v.sku,
-                "ean": v.ean,
-                "price": format_price(v.price_cents_in(group.id), group.currency),
-                "available": available[v.id],
-                "levels": {
-                    str(w.id): {
-                        "on_hand": getattr(levels.get(v.id, {}).get(w.id), "on_hand", 0),
-                        "reserved": getattr(levels.get(v.id, {}).get(w.id), "reserved", 0),
-                    }
-                    for w in warehouses
-                },
-            }
-            for v in variants
-        ]
-        props["warehouses"] = [{"id": w.id, "name": w.name} for w in warehouses]
-        prices = [v.price_cents_in(group.id) for v in variants]
-    else:
-        props["stock"] = _stock(product)
-        prices = [product.price_cents_in(group.id)]
-    props["summary"] = {
-        "available": stock.available(account, [product.id])[product.id],
-        "price": price_range(prices, group.currency),
-        "priceGroup": group.name,
-    }
-    return props
+
+
+def _variants(account, variants, warehouses, group):
+    ids = [v.id for v in variants]
+    levels = stock.stock_levels(account, ids)
+    available = stock.available(account, ids)
+    empty = StockItem(on_hand=0, reserved=0)
+    return [
+        {
+            "id": v.id,
+            "name": v.name,
+            "sku": v.sku,
+            "ean": v.ean,
+            "price": v.price_cents_in(group.id),
+            "available": available[v.id],
+            "levels": {w.id: levels.get(v.id, {}).get(w.id, empty) for w in warehouses},
+        }
+        for v in variants
+    ]
 
 
 def variant_card(variant):
     return variant_form(variant.account, variant) | {
-        "images": _images(variant),
+        "images": product_images(variant),
         "stock": _stock(variant),
         "activity": _activity(variant),
-        "reservationsEnabled": _reservations_enabled(variant.account),
-        "siblings": [{"id": v.id, "name": v.name} for v in variant.parent.variants.all()],
+        "reservations_enabled": _reservations_enabled(variant.account),
+        "siblings": variant.parent.variants.all(),
     }
 
 
 def product_form(account, product):
-    catalogs = list(services.catalogs(account).prefetch_related("price_groups"))
+    catalogs = list(config.catalogs(account).prefetch_related("price_groups"))
     return {
         "product": _card(account, product),
-        "catalog": {"id": product.catalog.id, "name": product.catalog.name},
-        "catalogs": [{"id": c.id, "name": c.name} for c in catalogs],
+        "catalog": product.catalog,
+        "catalogs": catalogs,
         "categories": _categories(account, product.catalog if product.pk else None),
         # Formularz pokazuje ceny tylko w grupach katalogu produktu (przy nowym - wybranego katalogu).
-        "priceGroups": _price_groups(account),
-        "catalogPriceGroups": {str(c.id): [g.id for g in c.price_groups.all()] for c in catalogs},
-        "statuses": dict(Product.Status.choices),
-        "taxRates": [str(r) for r in TAX_RATES],
+        "price_groups": config.price_groups(account),
+        "catalog_price_groups": {c.id: [g.id for g in c.price_groups.all()] for c in catalogs},
+        "tax_rates": TAX_RATES,
     }
 
 
 def variant_form(account, variant, prices_from=None):
     parent = variant.parent
     return {
-        "variant": _card(account, variant) | {"prices": _price_inputs(account, prices_from or variant)},
-        "parent": {"id": parent.id, "name": parent.name, "sku": parent.sku},
-        "inherited": _inherited(parent),
-        "catalog": {"id": parent.catalog.id, "name": parent.catalog.name},
+        "variant": _card(account, variant) | {"prices": _prices(account, prices_from or variant)},
+        "parent": parent,
+        "inherited": _inheritable(parent) | {"images": product_images(parent)},
+        "catalog": parent.catalog,
         "categories": _categories(account, parent.catalog),
-        "priceGroups": _price_groups(account, parent.catalog),
-        "statuses": dict(Product.Status.choices),
-        "taxRates": [str(r) for r in TAX_RATES],
+        "price_groups": config.price_groups(account, parent.catalog),
+        "tax_rates": TAX_RATES,
     }
-
-
-def catalog_options(account):
-    return [{"id": c.id, "name": c.name} for c in services.catalogs(account)]
 
 
 def _card(account, product):
-    """Pola karty. U wariantu pola z dziedziczeniem przychodzą jako null (= wartość z produktu głównego)."""
-    variant = product.is_variant
-
-    def own(value):
-        return value if variant else (value or "")
-
-    return {
+    """Pola karty. U wariantu pola z dziedziczeniem to null, dopóki nie ma własnej wartości."""
+    return _inheritable(product) | {
         "id": product.id,
         "catalog_id": product.catalog_id,
         "name": product.name or "",
-        "sku": product.sku or "",
-        "ean": product.ean or "",
+        "sku": product.sku,
+        "ean": product.ean,
         "status": product.status,
-        "parameters": product.parameters,
-        "manufacturer": product.manufacturer or "",
-        "category_id": str(product.category_id or ""),
-        **{field: own(getattr(product, field)) for field in DESCRIPTIONS},
-        "tax_rate": _tax_rate_text(product.tax_rate),
-        **{name: _dimension_input(product, name) for name in DIMENSIONS},
-        "prices": _price_inputs(account, product),
-        "hasVariants": product.pk is not None and product.has_variants,
+        "prices": _prices(account, product),
+        "has_variants": product.has_variants,
     }
 
 
-def _inherited(parent):
-    """Wartości produktu głównego, które wariant dziedziczy (podpowiedzi i podglądy na karcie wariantu)."""
+def _inheritable(product):
     return {
-        "tax_rate": _tax_rate_text(parent.tax_rate),
-        "parameters": parent.parameters,
-        "manufacturer": parent.manufacturer or "",
-        "category_id": str(parent.category_id or ""),
-        **{field: getattr(parent, field) or "" for field in DESCRIPTIONS},
-        **{name: _dimension_input(parent, name) for name in DIMENSIONS},
-        "images": _images(parent),
+        "tax_rate": None if product.tax_rate is None else int(product.tax_rate),
+        "parameters": product.parameters,
+        "manufacturer": product.manufacturer,
+        "category_id": product.category_id,
+        **{field: getattr(product, field) for field in DESCRIPTIONS},
+        **{field: _dimension(getattr(product, column), factor) for field, (column, factor) in DIMENSIONS.items()},
     }
 
 
-def _price_groups(account, catalog=None):
-    return [
-        {"id": g.id, "name": g.name, "currency": g.currency, "default": g.default}
-        for g in services.price_groups(account, catalog)
-    ]
+def _prices(account, product):
+    """{price_group_id: grosze | None} - wszystkie grupy konta."""
+    return {g.id: product.price_cents_in(g.id) for g in config.price_groups(account)}
 
 
-def _price_inputs(account, product):
-    """Ceny do pól formularza: {"price_group_id": "199.90"} - wszystkie grupy konta."""
-    return {str(g.id): format_money_input(product.price_cents_in(g.id)) for g in services.price_groups(account)}
-
-
-def _dimension_input(product, input_name):
-    column, factor = DIMENSIONS[input_name]
-    value = getattr(product, column)
-    if value is None:
-        return ""
-    text = f"{value / factor:.3f}".rstrip("0").rstrip(".")
-    return text.replace(".", ",")
-
-
-def _tax_rate_text(value):
-    return "" if value is None else str(int(value))
+def _dimension(value, factor):
+    """125 mm → „12.5”."""
+    return None if value is None else format((Decimal(value) / factor).normalize(), "f")
 
 
 def _categories(account, catalog=None):
     """Kategorie do wyboru: ogólne i katalogu `catalog` (bez - wszystkie, żeby nowy produkt mógł zmienić katalog)."""
     return [
         {"id": c.id, "path": path, "catalog_id": c.catalog_id}
-        for c, path in services.categories_with_paths(account)
+        for c, path in config.categories_with_paths(account)
         if catalog is None or c.catalog_id is None or c.catalog_id == catalog.id
     ]
 
 
-def _images(product):
+def product_images(product):
     return [{"id": i.id, "url": i.file.url, "name": i.file.name.rsplit("/", 1)[-1]} for i in product.images.all()]
 
 
@@ -197,7 +161,7 @@ def _stock(product):
                 "reserved": items[w.id].reserved if w.id in items else 0,
                 "strict_control": w.strict_control,
             }
-            for w in services.warehouses(product.account, product.catalog)
+            for w in config.warehouses(product.account, product.catalog)
         ]
     }
 
@@ -222,7 +186,7 @@ def _activity(product):
                 "quantity": m.quantity,
                 "before": m.on_hand_before,
                 "after": m.on_hand_after,
-                "reason": m.get_reason_display(),
+                "reason": m.reason,
                 "warehouse": warehouses.get(m.warehouse_id),
                 "description": " · ".join(x for x in (m.holder_label, m.reference) if x) or None,
                 "user": users.get(m.user_id),
@@ -230,14 +194,14 @@ def _activity(product):
             }
             for m in movements
         ],
-        "priceChanges": [
+        "price_changes": [
             {
                 "id": c.id,
                 "product": labels.get(c.product_id),
-                "priceGroup": groups[c.price_group_id].name,
-                "before": format_price(c.amount_cents_before, groups[c.price_group_id].currency),
-                "after": format_price(c.amount_cents_after or 0, groups[c.price_group_id].currency),
-                "direction": _price_direction(c),
+                "price_group": groups[c.price_group_id].name,
+                "currency": groups[c.price_group_id].currency,
+                "before": c.amount_cents_before,
+                "after": c.amount_cents_after,
                 "user": users.get(c.user_id),
                 "created_at": c.created_at,
             }
@@ -258,14 +222,6 @@ def _activity(product):
     }
 
 
-def _price_direction(change):
-    """Ustawienie (wcześniej nie było ceny), podwyżka albo obniżka - także usunięcie ceny (do 0)."""
-    before, after = change.amount_cents_before, change.amount_cents_after or 0
-    if before is None:
-        return "set"
-    return "up" if after > before else "down"
-
-
 def _reservations_enabled(account):
     """Czy któreś źródło zamówień rezerwuje towar (zakładka „Rezerwacje” na karcie)."""
-    return any(s["enabled"] for s in services.source_settings(account).values())
+    return any(s["enabled"] for s in config.source_settings(account).values())

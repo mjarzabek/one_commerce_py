@@ -2,11 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useContext } from "react"
 
 import { api, ApiError } from "@/lib/api"
-import type { SharedProps } from "@/types"
-
-// Dane zalogowanego użytkownika, konta, modułów i uprawnień (GET /api/auth/me).
-// W Railsach były to wspólne propsy Inertii (`inertia_share`) dostępne przez `usePage().props`.
-export type Me = Required<SharedProps>
+import type { Me } from "@/types"
 
 export const ME_KEY = ["me"] as const
 
@@ -29,7 +25,7 @@ export function useMe() {
 // a reszta panelu nie renderuje się z pustymi danymi.
 export const SessionContext = createContext<Me | null>(null)
 
-// Odpowiednik `usePage().props` - działa w zalogowanej części aplikacji (pod <RequireAuth>).
+// Działa w zalogowanej części aplikacji (pod <RequireAuth>).
 export function useShared(): Me {
   const me = useContext(SessionContext)
   if (!me) throw new Error("useShared() użyte poza <RequireAuth>")

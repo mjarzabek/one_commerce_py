@@ -1,9 +1,10 @@
-import { useForm } from "@/lib/inertia"
 import { LockIcon, PencilIcon } from "lucide-react"
 import { useRef, useState } from "react"
 
+import { priceInput, stockInput } from "@/components/inventory/card-input"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { useAction } from "@/lib/actions"
 import { cn } from "@/lib/utils"
 
 // Wartość w komórce tabeli zmieniana w miejscu: klik → pole; Enter / wyjście z pola zapisuje, Esc anuluje.
@@ -13,6 +14,8 @@ function InlineEdit({
   param,
   data,
   initial,
+  toInput,
+  success,
   label,
   title,
   inputMode,
@@ -23,6 +26,9 @@ function InlineEdit({
   param: string
   data: Record<string, number>
   initial: string
+  // Wpisany tekst → wartość pola API.
+  toInput: (text: string) => string | number | null
+  success: string
   label: string
   title: string
   inputMode: "decimal" | "numeric"
@@ -31,13 +37,13 @@ function InlineEdit({
 }) {
   const [editing, setEditing] = useState(false)
   const skipBlur = useRef(false)
-  const form = useForm<Record<string, string | number>>({ [param]: initial, ...data })
-  const value = String(form.data[param] ?? "")
-  const error = form.errors[param]
+  const [value, setValue] = useState(initial)
+  const action = useAction()
+  const error = action.errors[param]?.join(" ")
 
   const start = () => {
-    form.setData({ [param]: initial, ...data })
-    form.clearErrors()
+    setValue(initial)
+    action.clearErrors()
     skipBlur.current = false
     setEditing(true)
   }
@@ -47,7 +53,7 @@ function InlineEdit({
   }
   const save = () => {
     if (value.trim() === initial) return cancel()
-    form.patch(url, { preserveScroll: true, preserveState: true, onSuccess: cancel })
+    void action.run("patch", url, { ...data, [param]: toInput(value) }, { success, onSuccess: cancel })
   }
 
   if (!editing) {
@@ -76,9 +82,9 @@ function InlineEdit({
         aria-invalid={!!error}
         className={cn("h-7 text-right tabular-nums", inputClassName)}
         value={value}
-        disabled={form.processing}
+        disabled={action.processing}
         onFocus={(e) => e.target.select()}
-        onChange={(e) => form.setData(param, e.target.value)}
+        onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault()
@@ -87,7 +93,7 @@ function InlineEdit({
             cancel()
           }
         }}
-        onBlur={() => !skipBlur.current && !form.processing && save()}
+        onBlur={() => !skipBlur.current && !action.processing && save()}
       />
       {error && <FieldError className="text-right text-xs">{error}</FieldError>}
     </div>
@@ -114,6 +120,8 @@ export function InlinePrice({
       param="price"
       data={{ price_group_id: priceGroupId }}
       initial={input ?? ""}
+      toInput={priceInput}
+      success="Zapisano cenę."
       label={`Cena - ${name}`}
       title="Kliknij, aby zmienić cenę"
       inputMode="decimal"
@@ -154,6 +162,8 @@ export function InlineStock({
       param="available"
       data={{ warehouse_id: warehouseId }}
       initial={String(available)}
+      toInput={stockInput}
+      success="Zapisano stan."
       label={`Dostępne - ${name}`}
       title="Kliknij, aby zmienić stan"
       inputMode="numeric"

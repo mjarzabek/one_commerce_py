@@ -11,9 +11,8 @@ import {
   ProductDimensionsCard,
   ProductParametersCard,
   useProductForm,
-  type ProductFormProps,
 } from "@/components/inventory/product-form"
-import { catalogCrumbs } from "@/components/inventory/types"
+import { catalogCrumbs, type ProductForm } from "@/components/inventory/types"
 import { PageBar } from "@/components/page-bar"
 import { SaveBar } from "@/components/save-bar"
 import { TabbedCard } from "@/components/tabbed-card"
@@ -21,7 +20,7 @@ import { useTabParam } from "@/hooks/use-tab-param"
 
 const TABS = ["product", "sales"] as const
 
-function InventoryProductNew(props: ProductFormProps) {
+function InventoryProductNew(props: ProductForm) {
   const state = useProductForm(props.product)
   const [tab, setTab] = useTabParam(TABS, "product")
 
@@ -50,18 +49,18 @@ function InventoryProductNew(props: ProductFormProps) {
         )}
         {tab === "sales" && (
           <PricesPanel
-            priceGroups={priceGroupsForCatalog(props, state.form.data.catalog_id)}
-            value={state.form.data.prices}
-            onChange={(prices) => state.form.setData("prices", prices)}
+            priceGroups={priceGroupsForCatalog(props, state.data.catalog_id)}
+            value={state.data.prices}
+            onChange={(prices) => state.setField("prices", prices)}
             errors={state.errors}
-            taxRate={{ value: state.form.data.tax_rate, options: props.taxRates, onChange: (value) => state.form.setData("tax_rate", value) }}
+            taxRate={{ value: state.data.tax_rate, options: props.tax_rates, onChange: (value) => state.setField("tax_rate", value) }}
           />
         )}
       </TabbedCard>
 
-      <SaveBar visible processing={state.form.processing} label="Dodaj produkt" onSave={() => state.save(tab)} />
+      <SaveBar visible processing={state.processing} label="Dodaj produkt" onSave={state.save} />
     </>
   )
 }
 
-export default withPageData<ProductFormProps>((_params, search) => `/inventory/products/new${search}`, InventoryProductNew)
+export default withPageData<ProductForm>((_params, search) => `/inventory/products/new${search}`, InventoryProductNew)

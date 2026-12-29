@@ -5,6 +5,7 @@ Odpowiedniki z Railsów: app/models/{user,account,membership,api_token}.rb.
 
 import hashlib
 import secrets
+from typing import Literal, get_args
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.contrib.postgres.fields import ArrayField
@@ -92,6 +93,9 @@ class Account(TimestampedModel):
         return self.name
 
 
+Section = Literal["orders", "orders_settings", "inventory", "inventory_settings", "live", "multichannel", "chat"]
+
+
 class Membership(TimestampedModel):
     """Przynależność użytkownika do konta wraz z rolą i uprawnieniami.
 
@@ -99,15 +103,7 @@ class Membership(TimestampedModel):
     w statusach z `allowed_status_ids`. NULL = bez ograniczeń.
     """
 
-    SECTIONS = {
-        "orders": "Zamówienia",
-        "orders_settings": "Ustawienia zamówień",
-        "inventory": "Produkty",
-        "inventory_settings": "Ustawienia produktów",
-        "live": "Live",
-        "multichannel": "MultiChannel",
-        "chat": "Chat",
-    }
+    SECTIONS: tuple[Section, ...] = get_args(Section)
 
     class Role(models.TextChoices):
         OWNER = "owner", "Właściciel"

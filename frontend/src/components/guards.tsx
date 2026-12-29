@@ -6,7 +6,7 @@ import Forbidden from "@/pages/core/forbidden"
 import ModuleLocked from "@/pages/core/module_locked"
 import type { ModuleKey, SectionKey } from "@/types"
 
-// Część panelu tylko dla zalogowanych (Rails: `before_action :require_authentication`).
+// Część panelu tylko dla zalogowanych.
 // Niezalogowanego przekierowuje na /login?next=<bieżący adres>.
 export function RequireAuth() {
   const { data: me, isPending, error } = useMe()
@@ -25,8 +25,7 @@ export function RequireAuth() {
   )
 }
 
-// Ekran dostępny przy module / panelu zamówień i zakładce w uprawnieniach osoby
-// (Rails: `requires_module :live` + `requires_section :orders`).
+// Ekran dostępny przy module / panelu zamówień i zakładce w uprawnieniach osoby.
 // Backend i tak sprawdza to samo w każdym endpoincie - tu chodzi o czytelny ekran zamiast błędu.
 export function RequireAccess({
   module,
@@ -41,7 +40,7 @@ export function RequireAccess({
 }) {
   const { modules, permissions } = useShared()
 
-  if (module === "orders" && !modules.ordersPanel) return <ModuleLocked module="orders" />
+  if (module === "orders" && !modules.orders_panel) return <ModuleLocked module="orders" />
   if (module && module !== "orders" && !modules.enabled.includes(module)) return <ModuleLocked module={module} />
   if (section && !permissions.sections.includes(section)) return <Forbidden />
   if (owner && !permissions.owner) return <Forbidden />

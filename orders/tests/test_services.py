@@ -3,8 +3,9 @@
 import pytest
 
 from core.errors import FormError
-from inventory import products, stock
+from inventory import selectors as inventory_selectors
 from inventory import services as inventory
+from inventory import stock
 from inventory.models import SourceSetting, StockItem
 from orders import selectors, services
 from orders.models import Order, Status, StatusGroup
@@ -12,8 +13,8 @@ from orders.models import Order, Status, StatusGroup
 
 @pytest.fixture
 def kubek(account):
-    group = inventory.default_price_group(account)
-    product = products.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
+    group = inventory_selectors.default_price_group(account)
+    product = inventory.create_product(account, {"name": "Kubek", "sku": "KUBEK", "prices": {group.id: 4900}})
     stock.receive(account, product.id, 5)
     return product
 
@@ -179,12 +180,12 @@ def test_cancelled_or_unreserved_order_does_not_reserve(account, kubek):
 
 def test_add_item_from_catalog_without_order_warehouse(account, kubek):
     order = create(account, kubek)
-    group = inventory.default_price_group(account)
+    group = inventory_selectors.default_price_group(account)
     warehouse = inventory.create_warehouse(account, "Drugi")
     catalog = inventory.save_catalog(
         account, None, name="Drugi", warehouse_ids=[warehouse.id], price_group_ids=[group.id]
     )
-    other = products.create_product(
+    other = inventory.create_product(
         account, {"name": "Lampa", "sku": "LAMPA", "prices": {group.id: 100}}, catalog=catalog
     )
     with pytest.raises(FormError) as error:

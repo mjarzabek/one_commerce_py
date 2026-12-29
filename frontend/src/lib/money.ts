@@ -7,6 +7,12 @@ export function formatMoney(amount: string, currency: string) {
   return `${whole.replace(/\B(?=(\d{3})+$)/g, "\u00a0")}.${fraction} ${currency}`
 }
 
+// Najniższa i najwyższa cena: „99.00 PLN - 149.00 PLN” albo jedna; null bez cen.
+export function formatPriceRange({ price_min: min, price_max: max }: { price_min: string | null; price_max: string | null }, currency: string) {
+  if (min === null || max === null) return null
+  return min === max ? formatMoney(min, currency) : `${formatMoney(min, currency)} - ${formatMoney(max, currency)}`
+}
+
 export const INVALID_MONEY = "Podaj kwotę, np. 99.90"
 
 // Tekst z formularza → kwota: „1 299.9” → „1299.90”. Wpisany przecinek zamieniamy na kropkę; null dla nieprawidłowej kwoty.

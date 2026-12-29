@@ -1,11 +1,13 @@
 """Operacje domeny accounts (Rails: app/models/accounts.rb)."""
 
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
 from core.errors import ActionError, FormError
+from orders.models import Status
 
 from .models import Account, ApiToken, Membership, User, UserManager
 
@@ -50,8 +52,6 @@ def members(account):
 
 
 def _member_errors(account, user, membership, *, password, password_required):
-    from orders.models import Status
-
     errors = {}
     if not (user.name or "").strip():
         errors["name"] = ["Podaj imię i nazwisko"]
@@ -62,8 +62,11 @@ def _member_errors(account, user, membership, *, password, password_required):
     else:
         if User.objects.filter(email_address=user.email_address).exclude(pk=user.pk).exists():
             errors["email_address"] = ["Użytkownik z tym e-mailem już istnieje"]
-    if (password_required or password) and not 8 <= len(password or "") <= 72:
-        errors["password"] = ["Hasło musi mieć od 8 do 72 znaków"]
+    if password_required or password:
+        try:
+            validate_password(password or "", user)
+        except ValidationError as error:
+            errors["password"] = error.messages
     if membership.allowed_sections is not None:
         unknown = [s for s in membership.allowed_sections if s not in Membership.SECTIONS]
         if unknown:
@@ -78,8 +81,6 @@ def _member_errors(account, user, membership, *, password, password_required):
 def _without_deleted_statuses(membership, status_ids):
     """Pomija statusy, które osoba miała, a które od tego czasu usunięto - formularz odsyła je z powrotem,
     choć nie da się ich już odznaczyć. Inne nieznane id zostają i kończą się błędem."""
-    from orders.models import Status
-
     if status_ids is None:
         return None
     existing = set(Status.objects.filter(account=membership.account).values_list("id", flat=True))

@@ -1,12 +1,12 @@
 import { Head } from "@/components/head"
 import { withPageData } from "@/lib/page-data"
-import { router } from "@/lib/inertia"
 import { BookmarkIcon, FileTextIcon, HistoryIcon, LinkIcon, StoreIcon, TagsIcon, Trash2Icon } from "lucide-react"
+import { useNavigate } from "react-router"
 
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { HistoryPanel, ReservationsPanel, StockFields } from "@/components/inventory/stock-panels"
-import { catalogCrumbs, stockInputs, type ProductActivity, type ProductImage, type ProductStock } from "@/components/inventory/types"
-import { useVariantForm, VariantContent, VariantPrices, type VariantFormProps } from "@/components/inventory/variant-form"
+import { catalogCrumbs, stockInputs, type VariantCard } from "@/components/inventory/types"
+import { useVariantForm, VariantContent, VariantPrices } from "@/components/inventory/variant-form"
 import { OptionSelect } from "@/components/option-select"
 import { PageBar } from "@/components/page-bar"
 import { SaveBar } from "@/components/save-bar"
@@ -18,23 +18,16 @@ import { useTabParam } from "@/hooks/use-tab-param"
 const TABS = ["variant", "sales", "history", "reservations", "channels"] as const
 type Tab = (typeof TABS)[number]
 
-type Props = VariantFormProps & {
-  images: ProductImage[]
-  stock: ProductStock
-  activity: ProductActivity
-  reservationsEnabled: boolean
-  siblings: { id: number; name: string }[]
-}
-
 // Karta wariantu - te same zakładki co karta produktu: Karta wariantu (dane, zdjęcia, opisy, parametry, wymiary -
 // z dziedziczeniem z produktu głównego), Sprzedaż (ceny, VAT, stan), Rezerwacje (gdy włączone), Kanały, Historia.
 // Dane, ceny i stan zapisuje jeden pasek; zdjęcia zapisują się od razu.
-function InventoryVariantEdit({ images, stock, activity, reservationsEnabled, siblings, ...props }: Props) {
+function InventoryVariantEdit({ images, stock, activity, reservations_enabled, siblings, ...props }: VariantCard) {
   const { variant, parent, catalog } = props
+  const navigate = useNavigate()
   const state = useVariantForm(props, stockInputs(stock))
   const [tab, setTab] = useTabParam<Tab>(TABS, "variant")
   const label = `${parent.name} - ${variant.name}`
-  const showReservations = reservationsEnabled || activity.reservations.length > 0
+  const showReservations = reservations_enabled || activity.reservations.length > 0
 
   return (
     <>
@@ -49,13 +42,14 @@ function InventoryVariantEdit({ images, stock, activity, reservationsEnabled, si
                 className="w-40"
                 options={siblings.map((sibling) => ({ value: String(sibling.id), label: sibling.name }))}
                 value={String(variant.id)}
-                onChange={(id) => router.visit(`/inventory/variants/${id}/edit${tab === "variant" ? "" : `?tab=${tab}`}`)}
+                onChange={(id) => void navigate(`/inventory/variants/${id}/edit${tab === "variant" ? "" : `?tab=${tab}`}`)}
               />
             )}
             <ConfirmDelete
               title={`Usunąć wariant „${variant.name}”?`}
               description="Usuwa wariant razem z jego zdjęciami, stanem, historią i rezerwacjami. Zamówienia z tym wariantem zostają."
               url={`/inventory/variants/${variant.id}`}
+              success={`Usunięto wariant „${variant.name}”.`}
               redirectTo={`/inventory/products/${props.parent.id}/edit?tab=variants`}
               trigger={
                 <Button variant="ghost">
@@ -86,7 +80,7 @@ function InventoryVariantEdit({ images, stock, activity, reservationsEnabled, si
         {tab === "sales" && (
           <>
             <VariantPrices state={state} {...props} />
-            <StockFields stock={stock} value={state.form.data.stock} onChange={(value) => state.form.setData("stock", value)} errors={state.errors} />
+            <StockFields stock={stock} value={state.data.stock} onChange={(value) => state.setField("stock", value)} errors={state.errors} />
           </>
         )}
         {tab === "history" && <HistoryPanel activity={activity} />}
@@ -102,16 +96,13 @@ function InventoryVariantEdit({ images, stock, activity, reservationsEnabled, si
       </TabbedCard>
 
       <SaveBar
-        visible={state.form.isDirty}
-        processing={state.form.processing}
-        onSave={() => state.save(tab, "variant")}
-        onDiscard={() => {
-          state.form.reset()
-          state.form.clearErrors()
-        }}
+        visible={state.dirty}
+        processing={state.processing}
+        onSave={state.save}
+        onDiscard={state.reset}
       />
     </>
   )
 }
 
-export default withPageData<Props>((params) => `/inventory/variants/${params.id}`, InventoryVariantEdit, { remount: true })
+export default withPageData<VariantCard>((params) => `/inventory/variants/${params.id}`, InventoryVariantEdit, { remount: true })

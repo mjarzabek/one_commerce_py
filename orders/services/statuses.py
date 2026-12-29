@@ -4,10 +4,10 @@ from django.db import transaction
 
 from core.errors import ActionError, FormError
 from core.names import clean_name, save_unique
+from core.ordering import apply_order, next_position
 
 from ..models import Status, StatusChange, StatusGroup
 from .locking import lock
-from .ordering import apply_order, next_position
 
 
 @transaction.atomic
@@ -49,7 +49,7 @@ def create_status(account, *, name, color, status_group_id):
         name=clean_name(name),
         color=_color(color),
         status_group=_group(account, status_group_id),
-        position=next_position(Status, account),
+        position=next_position(Status.objects.filter(account=account)),
     )
     return save_unique(status)
 
@@ -59,7 +59,7 @@ def update_status(status, *, name, color, status_group_id):
     moved = (group.id if group else None) != status.status_group_id
     status.name, status.color, status.status_group = clean_name(name), _color(color), group
     if moved:  # po przeniesieniu do innej grupy status trafia na jej koniec
-        status.position = next_position(Status, status.account)
+        status.position = next_position(Status.objects.filter(account_id=status.account_id))
     return save_unique(status)
 
 
@@ -80,7 +80,9 @@ def delete_status(status):
 
 def create_status_group(account, name):
     return save_unique(
-        StatusGroup(account=account, name=clean_name(name), position=next_position(StatusGroup, account))
+        StatusGroup(
+            account=account, name=clean_name(name), position=next_position(StatusGroup.objects.filter(account=account))
+        )
     )
 
 

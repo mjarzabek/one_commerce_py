@@ -5,7 +5,7 @@ import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { FullBleed, fullBleedTabsClass } from "@/components/full-bleed"
 import { InventorySettingsTabs } from "@/components/inventory/inventory-tabs"
 import { NameDialog } from "@/components/inventory/name-dialog"
-import { errorText, type CatalogOption, type FormErrors } from "@/components/inventory/types"
+import { errorText, type CatalogOption, type CatalogRow, type FormErrors } from "@/components/inventory/types"
 import { PageBar } from "@/components/page-bar"
 import { RowActions } from "@/components/row-actions"
 import { Badge } from "@/components/ui/badge"
@@ -19,9 +19,9 @@ import { Link } from "@/components/link"
 import { withPageData } from "@/lib/page-data"
 
 type Props = {
-  catalogs: { id: number; name: string; products: number; warehouse_ids: number[]; price_group_ids: number[] }[]
+  catalogs: CatalogRow[]
   warehouses: CatalogOption[]
-  priceGroups: (CatalogOption & { currency: string })[]
+  price_groups: (CatalogOption & { currency: string })[]
 }
 
 type DialogForm = {
@@ -36,7 +36,7 @@ function CatalogActions({
   canDelete,
   fields,
 }: {
-  catalog: Props["catalogs"][number]
+  catalog: CatalogRow
   canDelete: boolean
   fields: (form: DialogForm) => React.ReactNode
 }) {
@@ -56,6 +56,7 @@ function CatalogActions({
         onOpenChange={close}
         title={`Katalog „${catalog.name}”`}
         action={`/inventory/settings/catalogs/${catalog.id}`}
+        success="Zapisano katalog."
         method="patch"
         initial={{ name: catalog.name, warehouse_ids: catalog.warehouse_ids.map(String), price_group_ids: catalog.price_group_ids.map(String) }}
       >
@@ -67,12 +68,13 @@ function CatalogActions({
         title={`Usunąć katalog „${catalog.name}”?`}
         description="Magazyny i grupy cenowe zostają - usuwany jest tylko katalog. Katalog z produktami nie może zostać usunięty."
         url={`/inventory/settings/catalogs/${catalog.id}`}
+        success={`Usunięto katalog „${catalog.name}”.`}
       />
     </>
   )
 }
 
-function InventorySettingsCatalogs({ catalogs, warehouses, priceGroups }: Props) {
+function InventorySettingsCatalogs({ catalogs, warehouses, price_groups: priceGroups }: Props) {
   const warehouseName = (id: number) => warehouses.find((w) => w.id === id)?.name ?? "?"
   const priceGroupName = (id: number) => priceGroups.find((g) => g.id === id)?.name ?? "?"
 
@@ -130,6 +132,7 @@ function InventorySettingsCatalogs({ catalogs, warehouses, priceGroups }: Props)
           <NameDialog
             title="Nowy katalog"
             action="/inventory/settings/catalogs"
+            success="Dodano katalog."
             initial={{ name: "", warehouse_ids: warehouses.slice(0, 1).map((w) => String(w.id)), price_group_ids: priceGroups.slice(0, 1).map((g) => String(g.id)) }}
             submitLabel="Dodaj katalog"
             trigger={

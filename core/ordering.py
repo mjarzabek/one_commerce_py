@@ -1,10 +1,11 @@
-"""Kolejność rekordów ustawiana przeciąganiem (statusy, grupy, pola dodatkowe)."""
+"""Kolejność rekordów ustawiana przeciąganiem (statusy, grupy, magazyny, katalogi…)."""
 
 from django.db.models import Max
 
 
-def next_position(model, account):
-    last = model.objects.filter(account=account).aggregate(m=Max("position"))["m"]
+def next_position(queryset):
+    """Pozycja na końcu. Liczba rekordów nie wystarczy - po usunięciu któregoś pozycje by się powtarzały."""
+    last = queryset.aggregate(m=Max("position"))["m"]
     return 0 if last is None else last + 1
 
 

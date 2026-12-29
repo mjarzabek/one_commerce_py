@@ -42,10 +42,6 @@ def orders_panel(account):
     return any(m in ORDER_SOURCES for m in enabled_modules(account))
 
 
-def has_bundle(account, bundle="one"):
-    return set(BUNDLES[bundle]) <= set(enabled_modules(account))
-
-
 def grant(account, mod, *, status=ModuleLicense.Status.ACTIVE, plan="standard", trial_days=None):
     license, _ = ModuleLicense.objects.update_or_create(
         account=account,
@@ -70,10 +66,10 @@ def revoke(account, mod):
 
 
 def summary(account):
-    """Dane dla frontendu (w Railsach: wspólne propsy Inertia)."""
+    """Dane dla frontendu."""
     enabled = enabled_modules(account)
     return {
         "enabled": enabled,
-        "ordersPanel": any(m in ORDER_SOURCES for m in enabled),
+        "orders_panel": any(m in ORDER_SOURCES for m in enabled),
         "bundle": "one" if set(BUNDLES["one"]) <= set(enabled) else None,
     }

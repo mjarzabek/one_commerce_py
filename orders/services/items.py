@@ -5,8 +5,8 @@ Gdy towar już zszedł ze stanu, nie można zmieniać ilości ani produktów (ce
 from django.db import transaction
 
 from core.errors import ActionError, FormError
-from inventory import products as inventory_products
-from inventory import services as inventory
+from core.money import DEFAULT_TAX_RATE
+from inventory import selectors as inventory
 from inventory import stock
 from inventory.models import Warehouse
 
@@ -39,7 +39,7 @@ def add_item(order, attrs):
     def change():
         if attrs.get("product_id"):
             group = price_group_for(order)
-            found = inventory_products.find_products(order.account, ids=[int(attrs["product_id"])], price_group=group)
+            found = inventory.find_products(order.account, ids=[int(attrs["product_id"])], price_group=group)
             if not found:
                 raise FormError({"product_id": ["Wybierz produkt albo wariant z katalogu"]})
             product = found[0]
@@ -64,7 +64,7 @@ def add_item(order, attrs):
                 sku=(attrs.get("sku") or "").strip() or None,
                 quantity=attrs.get("quantity"),
                 unit_price_cents=attrs.get("unit_price_cents"),
-                tax_rate=attrs["tax_rate"] if attrs.get("tax_rate") is not None else 23,
+                tax_rate=attrs["tax_rate"] if attrs.get("tax_rate") is not None else DEFAULT_TAX_RATE,
             )
         _validate_item(item)
         item.save()

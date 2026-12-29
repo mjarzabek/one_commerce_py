@@ -262,7 +262,7 @@ export default function Dashboard() {
                             Rozwijajmy dalej {account?.name ?? "Twój biznes"}.
                         </p>
                         <div className="mt-6 flex flex-wrap justify-center gap-2">
-                            {modules?.ordersPanel && (
+                            {modules?.orders_panel && (
                                 <>
                                     <TaskChip
                                         href="/orders"
@@ -291,7 +291,7 @@ export default function Dashboard() {
                     <SetupCard />
                     <ModuleCard
                         info={ORDERS_PANEL}
-                        enabled={!!modules?.ordersPanel}
+                        enabled={!!modules?.orders_panel}
                     />
                     {MODULE_ORDER.map((key) => (
                         <ModuleCard

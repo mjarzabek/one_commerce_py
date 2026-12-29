@@ -1,135 +1,129 @@
 """Ustawienia zamówień: statusy, grupy i pola dodatkowe."""
 
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Router, Status
 
-from core.schemas import MessageOut, message
+from core.schemas import NameIn
 from panel.auth import panel
 
-from .. import selectors, services
-from ..models import CustomField, Order, Status, StatusGroup
+from .. import models, selectors, services
+from ..models import CustomField, StatusGroup
+from ..schemas.orders import StatusGroupOut, StatusNodeOut, StatusTreeOut
 from ..schemas.settings import (
+    CustomFieldRowOut,
     FieldIn,
     FieldSettingsOut,
-    NameIn,
     ReorderIn,
     ReorderStatusesIn,
     StatusIn,
-    StatusSettingsOut,
 )
 
 router = Router(auth=panel(orders_panel=True, section="orders_settings"), tags=["orders: ustawienia"])
 
 
-# --- Ustawienia: statusy i grupy ----------------------------------------------------------------
+# --- Statusy i grupy ----------------------------------------------------------------------------
 
 
-@router.get("/statuses", response=StatusSettingsOut)
+def _get_status(request, status_id):
+    return get_object_or_404(models.Status, account=request.account, pk=status_id)
+
+
+def _get_group(request, group_id):
+    return get_object_or_404(StatusGroup, account=request.account, pk=group_id)
+
+
+@router.get("/statuses", response=StatusTreeOut)
 def list_statuses(request):
-    return {"tree": selectors.full_status_tree(request.account), "colors": Status.COLORS}
+    return selectors.full_status_tree(request.account)
 
 
-@router.post("/statuses", response=MessageOut)
+@router.post("/statuses", response=StatusNodeOut)
 def create_status(request, payload: StatusIn):
-    status = services.create_status(
-        request.account, name=payload.name, color=payload.color, status_group_id=payload.status_group_id
-    )
-    return message(f"Dodano status „{status.name}”.")
+    status = services.create_status(request.account, **payload.dict())
+    return selectors.status_node(request.account, status.id)
 
 
-@router.patch("/statuses/reorder", response=MessageOut)
+@router.patch("/statuses/reorder", response=StatusTreeOut)
 def reorder_statuses(request, payload: ReorderStatusesIn):
-    services.reorder_statuses(
-        request.account, groups=payload.groups, sections=[s.model_dump() for s in payload.sections]
-    )
-    return message("")
+    services.reorder_statuses(request.account, **payload.dict())
+    return selectors.full_status_tree(request.account)
 
 
-@router.patch("/statuses/{int:status_id}", response=MessageOut)
+@router.patch("/statuses/{int:status_id}", response=StatusNodeOut)
 def update_status(request, status_id: int, payload: StatusIn):
-    status = get_object_or_404(Status, account=request.account, pk=status_id)
-    services.update_status(status, name=payload.name, color=payload.color, status_group_id=payload.status_group_id)
-    return message("Zapisano status.")
+    services.update_status(_get_status(request, status_id), **payload.dict())
+    return selectors.status_node(request.account, status_id)
 
 
-@router.patch("/statuses/{int:status_id}/default", response=MessageOut)
+@router.patch("/statuses/{int:status_id}/default", response=StatusNodeOut)
 def make_default(request, status_id: int):
-    status = get_object_or_404(Status, account=request.account, pk=status_id)
-    services.make_default(status)
-    return message(f"Nowe zamówienia dostaną status „{status.name}”.")
+    services.make_default(_get_status(request, status_id))
+    return selectors.status_node(request.account, status_id)
 
 
-@router.delete("/statuses/{int:status_id}", response=MessageOut)
+@router.delete("/statuses/{int:status_id}", response={204: None})
 def delete_status(request, status_id: int):
-    status = get_object_or_404(Status, account=request.account, pk=status_id)
-    services.delete_status(status)
-    return message(f"Usunięto status „{status.name}”.")
+    services.delete_status(_get_status(request, status_id))
+    return Status(204, None)
 
 
-@router.post("/groups", response=MessageOut)
+@router.post("/groups", response=StatusGroupOut)
 def create_group(request, payload: NameIn):
     group = services.create_status_group(request.account, payload.name)
-    return message(f"Dodano grupę „{group.name}”.")
+    return selectors.status_group_node(request.account, group.id)
 
 
-@router.patch("/groups/{int:group_id}", response=MessageOut)
+@router.patch("/groups/{int:group_id}", response=StatusGroupOut)
 def update_group(request, group_id: int, payload: NameIn):
-    group = get_object_or_404(StatusGroup, account=request.account, pk=group_id)
-    services.rename_status_group(group, payload.name)
-    return message("Zapisano grupę.")
+    services.rename_status_group(_get_group(request, group_id), payload.name)
+    return selectors.status_group_node(request.account, group_id)
 
 
-@router.delete("/groups/{int:group_id}", response=MessageOut)
+@router.delete("/groups/{int:group_id}", response={204: None})
 def delete_group(request, group_id: int):
-    group = get_object_or_404(StatusGroup, account=request.account, pk=group_id)
-    group.delete()  # statusy grupy zostają bez grupy (on_delete=SET_NULL)
-    return message(f"Usunięto grupę „{group.name}”.")
+    _get_group(request, group_id).delete()  # statusy grupy zostają bez grupy (on_delete=SET_NULL)
+    return Status(204, None)
 
 
-# --- Ustawienia: pola dodatkowe -----------------------------------------------------------------
+# --- Pola dodatkowe -----------------------------------------------------------------------------
+
+
+def _get_field(request, field_id):
+    return get_object_or_404(CustomField, account=request.account, pk=field_id)
+
+
+def _field_row(request, field):
+    return selectors.custom_field_rows(request.account, [field])[0]
 
 
 @router.get("/fields", response=FieldSettingsOut)
 def list_fields(request):
-    orders = Order.objects.filter(account=request.account)
-    return {
-        "fields": [
-            {
-                "id": f.id,
-                "name": f.name,
-                "kind": f.kind,
-                "options": f.options,
-                "orders": orders.filter(custom_fields__has_key=str(f.id)).count(),
-            }
-            for f in selectors.custom_fields(request.account)
-        ],
-        "kinds": CustomField.KINDS,
-    }
+    return {"fields": selectors.custom_field_rows(request.account)}
 
 
-@router.post("/fields", response=MessageOut)
+@router.post("/fields", response=CustomFieldRowOut)
 def create_field(request, payload: FieldIn):
     field = services.create_custom_field(
         request.account, name=payload.name, kind=payload.kind or "", options=payload.options.split("\n")
     )
-    return message(f"Dodano pole „{field.name}”.")
+    return _field_row(request, field)
 
 
-@router.patch("/fields/reorder", response=MessageOut)
+@router.patch("/fields/reorder", response=FieldSettingsOut)
 def reorder_fields(request, payload: ReorderIn):
-    services.apply_order(CustomField.objects.filter(account=request.account), payload.ids)
-    return message("")
+    services.reorder_custom_fields(request.account, payload.ids)
+    return {"fields": selectors.custom_field_rows(request.account)}
 
 
-@router.patch("/fields/{int:field_id}", response=MessageOut)
+@router.patch("/fields/{int:field_id}", response=CustomFieldRowOut)
 def update_field(request, field_id: int, payload: FieldIn):
-    field = get_object_or_404(CustomField, account=request.account, pk=field_id)
+    """Typu istniejącego pola nie zmieniamy - `kind` jest pomijany."""
+    field = _get_field(request, field_id)
     services.update_custom_field(field, name=payload.name, options=payload.options.split("\n"))
-    return message("Zapisano pole.")
+    return _field_row(request, field)
 
 
-@router.delete("/fields/{int:field_id}", response=MessageOut)
+@router.delete("/fields/{int:field_id}", response={204: None})
 def delete_field(request, field_id: int):
-    field = get_object_or_404(CustomField, account=request.account, pk=field_id)
-    services.delete_custom_field(field)
-    return message(f"Usunięto pole „{field.name}”.")
+    services.delete_custom_field(_get_field(request, field_id))
+    return Status(204, None)

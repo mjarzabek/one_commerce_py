@@ -2,7 +2,7 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core"
 import { withPageData } from "@/lib/page-data"
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { Head } from "@/components/head"
-import { router } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useState } from "react"
 
@@ -12,8 +12,9 @@ import { InfoBox } from "@/components/info-box"
 import { NameDialog } from "@/components/inventory/name-dialog"
 import { errorText, type FormErrors } from "@/components/inventory/types"
 import { OptionSelect } from "@/components/option-select"
+import { FIELD_KIND_LABELS } from "@/components/orders/labels"
 import { OrdersSettingsTabs } from "@/components/orders/settings-tabs"
-import type { CustomFieldKind } from "@/components/orders/types"
+import type { CustomFieldRow as CustomField } from "@/components/orders/types"
 import { PageBar } from "@/components/page-bar"
 import { RowActions } from "@/components/row-actions"
 import { DragGrip, NoDrag, sortableContextProps, sortableStyle, useSortableSensors } from "@/components/sortable"
@@ -21,12 +22,11 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { toOptions } from "@/lib/options"
 import { plural } from "@/lib/plural"
 import { cn } from "@/lib/utils"
 
-type CustomField = { id: number; name: string; kind: CustomFieldKind; options: string[]; orders: number }
-
-type Props = { fields: CustomField[]; kinds: Record<CustomFieldKind, string> }
+type Props = { fields: CustomField[] }
 
 type DialogForm = {
   data: Record<string, string | string[] | boolean>
@@ -36,11 +36,12 @@ type DialogForm = {
 
 const BASE = "/orders/settings/fields"
 
-function OrdersSettingsFields({ fields, kinds }: Props) {
+function OrdersSettingsFields({ fields }: Props) {
   // Kolejność po przeciągnięciu - od razu na ekranie, zapis w tle (błąd przywraca poprzednią).
   const [order, setOrder] = useState(() => fields.map((field) => field.id))
   useEffect(() => setOrder(fields.map((field) => field.id)), [fields])
   const sensors = useSortableSensors()
+  const action = useAction()
   const byId = new Map(fields.map((field) => [field.id, field]))
   const sorted = order.flatMap((id) => byId.get(id) ?? [])
 
@@ -49,7 +50,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
     const previous = order
     const next = arrayMove(order, order.indexOf(Number(active.id)), order.indexOf(Number(over.id)))
     setOrder(next)
-    router.patch(`${BASE}/reorder`, { ids: next }, { preserveScroll: true, preserveState: true, onError: () => setOrder(previous) })
+    void action.run("patch", `${BASE}/reorder`, { ids: next }, { onError: () => setOrder(previous) })
   }
 
   // Pola okna: typ (tylko przy dodawaniu) i wartości listy.
@@ -61,7 +62,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
           <FieldLabel htmlFor="field-kind">Typ</FieldLabel>
           <OptionSelect
             id="field-kind"
-            options={Object.entries(kinds).map(([value, label]) => ({ value, label }))}
+            options={toOptions(FIELD_KIND_LABELS)}
             value={String(data.kind)}
             onChange={(value) => setData("kind", value)}
             disabled={editing}
@@ -94,6 +95,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
           <NameDialog
             title="Nowe pole dodatkowe"
             action={BASE}
+            success={(field) => `Dodano pole „${field.name}”.`}
             initial={{ name: "", kind: "text", options: "" }}
             submitLabel="Dodaj pole"
             trigger={
@@ -135,7 +137,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
             <DndContext {...sortableContextProps} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={order} strategy={verticalListSortingStrategy}>
                 {sorted.map((field) => (
-                  <SortableFieldRow key={field.id} field={field} kind={kinds[field.kind]} form={fieldForm(true)} />
+                  <SortableFieldRow key={field.id} field={field} form={fieldForm(true)} />
                 ))}
               </SortableContext>
             </DndContext>
@@ -147,7 +149,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
 }
 
 // Wiersz pola - przeciągany za cały wiersz (poza przyciskiem akcji).
-function SortableFieldRow({ field, kind, form }: { field: CustomField; kind: string; form: (form: DialogForm) => React.ReactNode }) {
+function SortableFieldRow({ field, form }: { field: CustomField; form: (form: DialogForm) => React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id })
 
   return (
@@ -165,7 +167,7 @@ function SortableFieldRow({ field, kind, form }: { field: CustomField; kind: str
         </span>
       </TableCell>
       <TableCell>
-        {kind}
+        {FIELD_KIND_LABELS[field.kind]}
         {field.kind === "select" && <span className="text-muted-foreground ml-2 text-sm">{field.options.join(", ")}</span>}
       </TableCell>
       <TableCell className="text-right tabular-nums">{field.orders}</TableCell>
@@ -197,6 +199,7 @@ function FieldActions({ field, form }: { field: CustomField; form: (form: Dialog
         onOpenChange={close}
         title={`Pole „${field.name}”`}
         action={url}
+        success="Zapisano pole."
         method="patch"
         initial={{ name: field.name, kind: field.kind, options: field.options.join("\n") }}
       >
@@ -212,6 +215,7 @@ function FieldActions({ field, form }: { field: CustomField; form: (form: Dialog
             : "Żadne zamówienie nie ma wartości tego pola."
         }
         url={url}
+        success={`Usunięto pole „${field.name}”.`}
       />
     </>
   )

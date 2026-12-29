@@ -1,4 +1,4 @@
-import type { Order, StockState } from "@/components/orders/types"
+import type { CustomFieldKind, Order, StockState } from "@/components/orders/types"
 
 // Nazwy wartości z API. Typ Record pilnuje, żeby nowa wartość w backendzie dostała tu nazwę.
 
@@ -31,4 +31,10 @@ export const STOCK_STATE_LABELS: Record<StockState, string> = {
   none: "Bez rezerwacji",
 }
 
-export const toOptions = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }))
+export const FIELD_KIND_LABELS: Record<CustomFieldKind, string> = {
+  text: "Tekst",
+  number: "Liczba",
+  select: "Lista",
+  date: "Data",
+  boolean: "Tak / nie",
+}

@@ -6,7 +6,7 @@ import re
 from django.db.models import Count, F, Func, Prefetch, Q, Value
 from django.db.models.functions import Lower
 
-from inventory import products as inventory_products
+from inventory import selectors as inventory
 from inventory import stock
 
 from .models import CustomField, Order, Status, StatusChange, StatusGroup
@@ -129,7 +129,7 @@ def order_details(membership):
 
 def item_products(order, text):
     """Produkty, które można dodać do zamówienia."""
-    found = inventory_products.search_sellable(order.account, text, price_group=price_group_for(order))
+    found = inventory.search_sellable(order.account, text, price_group=price_group_for(order))
     available = stock.available(order.account, [p.id for p in found], warehouse_id=order.warehouse_id)
     return [
         {
@@ -149,6 +149,21 @@ def item_products(order, text):
 
 def custom_fields(account):
     return CustomField.objects.filter(account=account)
+
+
+def custom_field_rows(account, fields=None):
+    """Pola z liczbą zamówień, które mają ich wartość (ustawienia)."""
+    orders = Order.objects.filter(account=account)
+    return [
+        {
+            "id": field.id,
+            "name": field.name,
+            "kind": field.kind,
+            "options": field.options,
+            "orders": orders.filter(custom_fields__has_key=str(field.id)).count(),
+        }
+        for field in (custom_fields(account) if fields is None else fields)
+    ]
 
 
 def shipping_methods(account):
@@ -172,6 +187,16 @@ def visible_status_tree(membership):
 def full_status_tree(account):
     """Wszystkie statusy i grupy konta (ustawienia)."""
     return _status_tree(account.id, Status.objects.filter(account=account), Order.objects.filter(account=account))
+
+
+def status_node(account, status_id):
+    tree = full_status_tree(account)
+    nodes = [*tree["ungrouped"], *(node for group in tree["groups"] for node in group["statuses"])]
+    return next(node for node in nodes if node["id"] == status_id)
+
+
+def status_group_node(account, group_id):
+    return next(group for group in full_status_tree(account)["groups"] if group["id"] == group_id)
 
 
 def _status_tree(account_id, statuses, orders):

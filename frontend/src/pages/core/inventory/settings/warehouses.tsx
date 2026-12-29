@@ -5,7 +5,7 @@ import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { FullBleed, fullBleedTabsClass } from "@/components/full-bleed"
 import { InventorySettingsTabs } from "@/components/inventory/inventory-tabs"
 import { NameDialog } from "@/components/inventory/name-dialog"
-import type { CatalogOption } from "@/components/inventory/types"
+import type { WarehouseRow } from "@/components/inventory/types"
 import { PageBar } from "@/components/page-bar"
 import { RowActions } from "@/components/row-actions"
 import { Badge } from "@/components/ui/badge"
@@ -18,12 +18,10 @@ import { Link } from "@/components/link"
 import { useAction } from "@/lib/actions"
 import { withPageData } from "@/lib/page-data"
 
-type Props = {
-  warehouses: { id: number; name: string; units: number; strict_control: boolean; catalogs: CatalogOption[] }[]
-}
+type Props = { warehouses: WarehouseRow[] }
 
 // Akcje wiersza magazynu (⋯): zmiana nazwy i usunięcie.
-function WarehouseActions({ warehouse, canDelete }: { warehouse: Props["warehouses"][number]; canDelete: boolean }) {
+function WarehouseActions({ warehouse, canDelete }: { warehouse: WarehouseRow; canDelete: boolean }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
   const close = (open: boolean) => !open && setDialog(null)
 
@@ -40,6 +38,7 @@ function WarehouseActions({ warehouse, canDelete }: { warehouse: Props["warehous
         onOpenChange={close}
         title="Zmień nazwę magazynu"
         action={`/inventory/settings/warehouses/${warehouse.id}`}
+        success="Zapisano nazwę magazynu."
         method="patch"
         initial={{ name: warehouse.name }}
       />
@@ -49,6 +48,7 @@ function WarehouseActions({ warehouse, canDelete }: { warehouse: Props["warehous
         title={`Usunąć magazyn „${warehouse.name}”?`}
         description="Można usunąć tylko pusty magazyn bez historii ruchów, który nie jest jedynym magazynem żadnego katalogu ani magazynem źródła zamówień (Ustawienia › Ogólne)."
         url={`/inventory/settings/warehouses/${warehouse.id}`}
+        success={`Usunięto magazyn „${warehouse.name}”.`}
       />
     </>
   )
@@ -66,6 +66,7 @@ function InventorySettingsWarehouses({ warehouses }: Props) {
             title="Nowy magazyn"
             description="Po dodaniu zaznacz go w katalogach, które mają z niego korzystać."
             action="/inventory/settings/warehouses"
+            success="Dodano magazyn."
             initial={{ name: "" }}
             submitLabel="Dodaj magazyn"
             trigger={
@@ -124,7 +125,9 @@ function InventorySettingsWarehouses({ warehouses }: Props) {
                     aria-label={`Ścisła kontrola - ${warehouse.name}`}
                     checked={warehouse.strict_control}
                     onCheckedChange={(strict_control) =>
-                      void action.run("patch", `/inventory/settings/warehouses/${warehouse.id}`, { strict_control })
+                      void action.run("patch", `/inventory/settings/warehouses/${warehouse.id}`, { strict_control }, {
+                        success: strict_control ? "Włączono ścisłą kontrolę." : "Wyłączono ścisłą kontrolę.",
+                      })
                     }
                   />
                 </TableCell>
