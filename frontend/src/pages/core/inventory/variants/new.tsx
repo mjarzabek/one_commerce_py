@@ -35,7 +35,7 @@ function InventoryVariantNew(props: VariantFormProps) {
         {tab === "sales" && <VariantPrices state={state} {...props} />}
       </TabbedCard>
 
-      <SaveBar visible processing={state.form.processing} label="Dodaj wariant" onSave={() => state.save(tab, "variant")} />
+      <SaveBar visible processing={state.processing} label="Dodaj wariant" onSave={state.save} />
     </>
   )
 }

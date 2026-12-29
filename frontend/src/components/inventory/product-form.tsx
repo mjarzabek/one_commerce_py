@@ -1,15 +1,15 @@
-import { useForm, type ActionResult } from "@/lib/inertia"
 import { PencilIcon, PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react"
 import { useState } from "react"
 
 import { OptionCombobox } from "@/components/option-combobox"
 import { OptionSelect } from "@/components/option-select"
-import { errorText, type CatalogOption, type FormErrors, type PriceGroup, type PriceInputs, type ProductImage, type StockInputs } from "@/components/inventory/types"
+import { errorText, type CatalogOption, type PriceGroup, type PriceInputs, type ProductImage, type StockInputs } from "@/components/inventory/types"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { useAction } from "@/lib/actions"
 import { cn } from "@/lib/utils"
 
 export type ProductParameter = { name: string; value: string }
@@ -75,6 +75,8 @@ export type CategoryOption = { id: number; path: string; catalog_id: number | nu
 
 const categoryInCatalog = (category: CategoryOption, catalogId: number) => category.catalog_id === null || category.catalog_id === catalogId
 
+type Created = { message: string; id: number }
+
 // Gdzie zapisuje formularz: produkt (domyślnie) albo wariant produktu `parentId`.
 type FormTarget = { kind: "product" } | { kind: "variant"; parentId: number }
 
@@ -87,33 +89,38 @@ export const priceGroupsForCatalog = ({ priceGroups, catalogPriceGroups }: Pick<
 const SALES_FIELDS = ["tax_rate"]
 const isSalesError = (key: string) => key.startsWith("prices.") || key.startsWith("stock.") || SALES_FIELDS.includes(key)
 
-// Formularz karty produktu albo wariantu: dane, treści, ceny i stan (produkt prosty, wariant) - jeden zapis;
-// wraca na bieżącą zakładkę.
+// Formularz karty produktu albo wariantu: dane, treści, ceny i stan (produkt prosty, wariant) - jeden zapis.
+// Po zapisie ekran montuje się od nowa (withPageData, `remount`) z danymi z serwera, na tej samej zakładce (?tab=…).
 export function useProductForm(product: ProductFormData, stock: StockInputs = {}, target: FormTarget = { kind: "product" }) {
-  const form = useForm({ ...product, stock })
+  const [initial] = useState({ ...product, stock })
+  const [data, setData] = useState(initial)
+  const { run, processing, errors, clearErrors } = useAction()
 
-  // Zakładka zostaje w adresie strony (?tab=…), więc po zapisie karta wraca na nią sama - argumenty tylko dla zgodności.
-  const save = (_tab?: string, _defaultTab?: string) => {
-    form.transform(({ id: _id, hasVariants, prices, stock, catalog_id, ...data }) => ({
-      [target.kind]: { ...data, ...(target.kind === "product" && { catalog_id }), ...(!hasVariants && { price_inputs: prices }) },
+  const save = () => {
+    const { id, hasVariants, prices, stock, catalog_id, ...fields } = data
+    const payload = {
+      [target.kind]: { ...fields, ...(target.kind === "product" && { catalog_id }), ...(!hasVariants && { price_inputs: prices }) },
       ...(hasVariants || Object.keys(stock).length === 0 ? {} : { stock }),
-    }))
-    const options = { preserveScroll: true, preserveState: "errors" as const }
+    }
+    const card = target.kind === "variant" ? "/inventory/variants" : "/inventory/products"
+    if (id) return void run("patch", `${card}/${id}`, payload)
     // Nowy produkt / wariant: od razu karta, zakładka „Sprzedaż”, żeby uzupełnić stan.
-    const created = (path: string) => ({ ...options, redirect: (result: ActionResult) => `${path}/${result.id}/edit?tab=sales` })
-    if (target.kind === "variant") {
-      if (product.id) form.patch(`/inventory/variants/${product.id}`, options)
-      else form.post(`/inventory/products/${target.parentId}/variants`, created("/inventory/variants"))
-    } else if (product.id) form.patch(`/inventory/products/${product.id}`, options)
-    else form.post("/inventory/products", created("/inventory/products"))
+    const collection = target.kind === "variant" ? `/inventory/products/${target.parentId}/variants` : card
+    void run<Created>("post", collection, payload, { redirect: (created) => `${card}/${created.id}/edit?tab=sales` })
   }
 
-  const errors = form.errors as FormErrors
-  const errorKeys = Object.keys(errors).filter((key) => errors[key])
+  const errorKeys = Object.keys(errors)
 
   return {
-    form,
+    data,
+    setField: <K extends keyof typeof data>(key: K, value: (typeof data)[K]) => setData((current) => ({ ...current, [key]: value })),
+    dirty: JSON.stringify(data) !== JSON.stringify(initial),
+    reset: () => {
+      setData(initial)
+      clearErrors()
+    },
     save,
+    processing,
     errors,
     productHasErrors: errorKeys.some((key) => !isSalesError(key)),
     salesHaveErrors: errorKeys.some(isSalesError),
@@ -139,13 +146,13 @@ export function ProductBasicsCard({
   parent?: { name: string; sku: string | null }
   inherited?: InheritedFields
 } & Pick<ProductFormProps, "product" | "statuses" | "categories">) {
-  const { form, errors } = state
+  const { data, errors, setField } = state
   const error = (key: string) => errorText(errors, key)
   const inheritedCategory = inherited?.category_id || ""
   // Wariant z kategorią produktu nie ma pozycji „Brak” - pusta wartość oznacza tam kategorię produktu.
   const categoryOptions = [
     ...(inheritedCategory ? [] : [{ value: "", label: "Brak kategorii" }]),
-    ...categories.filter((c) => categoryInCatalog(c, form.data.catalog_id)).map((c) => ({ value: String(c.id), label: c.path })),
+    ...categories.filter((c) => categoryInCatalog(c, data.catalog_id)).map((c) => ({ value: String(c.id), label: c.path })),
   ]
 
   return (
@@ -162,8 +169,8 @@ export function ProductBasicsCard({
               <Input
                 id="name"
                 placeholder={parent ? "np. M, czarny" : undefined}
-                value={form.data.name}
-                onChange={(e) => form.setData("name", e.target.value)}
+                value={data.name}
+                onChange={(e) => setField("name", e.target.value)}
                 aria-invalid={!!error("name")}
                 autoFocus={!product.id}
               />
@@ -174,8 +181,8 @@ export function ProductBasicsCard({
               <OptionSelect
                 id="status"
                 options={Object.entries(statuses).map(([value, label]) => ({ value, label }))}
-                value={form.data.status}
-                onChange={(value) => form.setData("status", value)}
+                value={data.status}
+                onChange={(value) => setField("status", value)}
               />
               <FieldError>{error("status")}</FieldError>
             </Field>
@@ -186,8 +193,8 @@ export function ProductBasicsCard({
               <Input
                 id="sku"
                 placeholder={parent?.sku ? `np. ${parent.sku}-M` : undefined}
-                value={form.data.sku}
-                onChange={(e) => form.setData("sku", e.target.value)}
+                value={data.sku}
+                onChange={(e) => setField("sku", e.target.value)}
                 aria-invalid={!!error("sku")}
               />
               {product.hasVariants && <FieldDescription>Opcjonalne - warianty mają własne SKU.</FieldDescription>}
@@ -195,7 +202,7 @@ export function ProductBasicsCard({
             </Field>
             <Field>
               <FieldLabel htmlFor="ean">EAN</FieldLabel>
-              <Input id="ean" value={form.data.ean} onChange={(e) => form.setData("ean", e.target.value)} />
+              <Input id="ean" value={data.ean} onChange={(e) => setField("ean", e.target.value)} />
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -204,8 +211,8 @@ export function ProductBasicsCard({
               <Input
                 id="manufacturer"
                 placeholder={inherited?.manufacturer || undefined}
-                value={form.data.manufacturer}
-                onChange={(e) => form.setData("manufacturer", e.target.value)}
+                value={data.manufacturer}
+                onChange={(e) => setField("manufacturer", e.target.value)}
                 aria-invalid={!!error("manufacturer")}
               />
               <FieldError>{error("manufacturer")}</FieldError>
@@ -219,8 +226,8 @@ export function ProductBasicsCard({
                 searchPlaceholder="Szukaj kategorii…"
                 emptyText="Brak pasujących kategorii"
                 options={categoryOptions}
-                value={form.data.category_id || inheritedCategory}
-                onChange={(value) => form.setData("category_id", value === inheritedCategory ? "" : value)}
+                value={data.category_id || inheritedCategory}
+                onChange={(value) => setField("category_id", value === inheritedCategory ? "" : value)}
                 invalid={!!error("category_id")}
               />
               <FieldError>{error("category_id")}</FieldError>
@@ -232,15 +239,12 @@ export function ProductBasicsCard({
               <OptionSelect
                 id="catalog"
                 options={catalogs.map((catalog) => ({ value: String(catalog.id), label: catalog.name }))}
-                value={String(form.data.catalog_id)}
+                value={String(data.catalog_id)}
                 onChange={(value) => {
                   const catalogId = Number(value)
-                  const category = categories.find((c) => String(c.id) === form.data.category_id)
-                  form.setData((data) => ({
-                    ...data,
-                    catalog_id: catalogId,
-                    category_id: category && !categoryInCatalog(category, catalogId) ? "" : data.category_id,
-                  }))
+                  const category = categories.find((c) => String(c.id) === data.category_id)
+                  setField("catalog_id", catalogId)
+                  if (category && !categoryInCatalog(category, catalogId)) setField("category_id", "")
                 }}
               />
               <FieldDescription>Katalogu nie zmienisz po dodaniu produktu.</FieldDescription>
@@ -262,10 +266,10 @@ const DESCRIPTIONS = [
 // Opis główny i trzy dodatkowe (np. skład, wymiary, pielęgnacja - do szablonów Allegro i sklepów), przełączane w karcie.
 // Wariant (`inherited`) pokazuje opis produktu głównego, dopóki nie ustawi własnego - każdy opis osobno.
 export function ProductDescriptionsCard({ state, inherited }: { state: ProductFormState; inherited?: InheritedFields }) {
-  const { form } = state
+  const { data, setField } = state
   const [active, setActive] = useState<(typeof DESCRIPTIONS)[number]["key"]>("description")
   const current = DESCRIPTIONS.find((d) => d.key === active)!
-  const value = form.data[active]
+  const value = data[active]
   const isInherited = !!inherited && value === null
 
   return (
@@ -276,7 +280,7 @@ export function ProductDescriptionsCard({ state, inherited }: { state: ProductFo
       <CardContent className="flex flex-col gap-3">
         <div className="bg-muted inline-flex w-fit max-w-full overflow-x-auto rounded-lg p-0.5" role="tablist" aria-label="Opisy">
           {DESCRIPTIONS.map((item) => {
-            const own = form.data[item.key]
+            const own = data[item.key]
             // Kropka: produkt - opis uzupełniony; wariant - własny opis wariantu.
             const marked = inherited ? own !== null : (own ?? "").trim() !== ""
             return (
@@ -306,17 +310,17 @@ export function ProductDescriptionsCard({ state, inherited }: { state: ProductFo
             placeholder="Produkt główny nie ma tego opisu."
           />
         ) : (
-          <Textarea aria-label={current.label} className="min-h-48" value={value ?? ""} onChange={(e) => form.setData(active, e.target.value)} />
+          <Textarea aria-label={current.label} className="min-h-48" value={value ?? ""} onChange={(e) => setField(active, e.target.value)} />
         )}
         {inherited && (
           <div className="flex justify-end">
             {isInherited ? (
-              <Button variant="outline" size="sm" onClick={() => form.setData(active, inherited[active])}>
+              <Button variant="outline" size="sm" onClick={() => setField(active, inherited[active])}>
                 <PencilIcon />
                 Ustaw własny opis
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => form.setData(active, null)}>
+              <Button variant="ghost" size="sm" onClick={() => setField(active, null)}>
                 <Undo2Icon />
                 Przywróć opis produktu
               </Button>
@@ -333,12 +337,12 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 // Parametry produktu: pary nazwa - wartość (np. Materiał - bawełna). Wariant (`inherited`) ma parametry produktu
 // głównego i własne; własny parametr o tej samej nazwie nadpisuje wartość z produktu.
 export function ProductParametersCard({ state, inherited }: { state: ProductFormState; inherited?: InheritedFields }) {
-  const { form, errors } = state
-  const rows = form.data.parameters
+  const { data, errors, setField } = state
+  const rows = data.parameters
   const update = (index: number, field: keyof ProductParameter, value: string) =>
-    form.setData("parameters", rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
-  const add = (row: ProductParameter = { name: "", value: "" }) => form.setData("parameters", [...rows, row])
-  const remove = (index: number) => form.setData("parameters", rows.filter((_, i) => i !== index))
+    setField("parameters", rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
+  const add = (row: ProductParameter = { name: "", value: "" }) => setField("parameters", [...rows, row])
+  const remove = (index: number) => setField("parameters", rows.filter((_, i) => i !== index))
   const fromParent = (inherited?.parameters ?? []).filter((param) => !rows.some((row) => sameName(row.name, param.name)))
   const overrides = (row: ProductParameter) => !!inherited?.parameters.some((param) => row.name.trim() !== "" && sameName(row.name, param.name))
 
@@ -424,7 +428,7 @@ const DIMENSION_FIELDS = [
 // Wymiary i waga produktu w opakowaniu - do wyliczania przesyłek. Wariant: puste pole = wartość produktu głównego
 // (w podpowiedzi pola).
 export function ProductDimensionsCard({ state, inherited }: { state: ProductFormState; inherited?: InheritedFields }) {
-  const { form, errors } = state
+  const { data, errors, setField } = state
 
   return (
     <Card>
@@ -444,8 +448,8 @@ export function ProductDimensionsCard({ state, inherited }: { state: ProductForm
                     inputMode="decimal"
                     placeholder={inherited?.[field.key] || "-"}
                     className="pr-10"
-                    value={form.data[field.key]}
-                    onChange={(e) => form.setData(field.key, e.target.value)}
+                    value={data[field.key]}
+                    onChange={(e) => setField(field.key, e.target.value)}
                     aria-invalid={!!error}
                   />
                   <span className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs">{field.unit}</span>

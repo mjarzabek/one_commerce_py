@@ -1,6 +1,6 @@
 import { Head } from "@/components/head"
 import { Link } from "@/components/link"
-import { router } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { withPageData } from "@/lib/page-data"
 import {
   BookmarkIcon,
@@ -15,6 +15,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import { useState } from "react"
+import { useNavigate } from "react-router"
 
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import { ProductImagesCard } from "@/components/inventory/product-images"
@@ -77,12 +78,16 @@ type Tab = (typeof TABS)[number]
 function InventoryProductEdit({ stock, variants = [], warehouses = [], images, activity, reservationsEnabled, summary, ...props }: Props) {
   const { product, catalog } = props
   const state = useProductForm(product, stockInputs(stock))
+  const action = useAction()
   const hasVariants = product.hasVariants
   const [requestedTab, setTab] = useTabParam<Tab>(TABS, "product")
   const tab = hasVariants && requestedTab === "sales" ? "variants" : requestedTab
   const [deleting, setDeleting] = useState(false)
   const showReservations = reservationsEnabled || activity.reservations.length > 0
-  const taxRate: TaxRateControl = { value: state.form.data.tax_rate, options: props.taxRates, onChange: (value) => state.form.setData("tax_rate", value) }
+  const taxRate: TaxRateControl = { value: state.data.tax_rate, options: props.taxRates, onChange: (value) => state.setField("tax_rate", value) }
+
+  const duplicate = () =>
+    void action.run<{ message: string; id: number }>("post", `/inventory/products/${product.id}/duplicate`, undefined, { redirect: (copy) => `/inventory/products/${copy.id}/edit` })
 
   return (
     <>
@@ -95,7 +100,7 @@ function InventoryProductEdit({ stock, variants = [], warehouses = [], images, a
               size="icon"
               label="Akcje produktu"
               actions={[
-                { label: "Duplikuj", icon: CopyIcon, onSelect: () => router.post(`/inventory/products/${product.id}/duplicate`, {}, { redirect: (copy) => `/inventory/products/${copy.id}/edit` }) },
+                { label: "Duplikuj", icon: CopyIcon, onSelect: duplicate },
                 { label: "Usuń produkt", icon: Trash2Icon, destructive: true, onSelect: () => setDeleting(true) },
               ]}
             />
@@ -143,13 +148,13 @@ function InventoryProductEdit({ stock, variants = [], warehouses = [], images, a
         {tab === "sales" && !hasVariants && (
           <>
             <PricesPanel
-              priceGroups={priceGroupsForCatalog(props, state.form.data.catalog_id)}
-              value={state.form.data.prices}
-              onChange={(prices) => state.form.setData("prices", prices)}
+              priceGroups={priceGroupsForCatalog(props, state.data.catalog_id)}
+              value={state.data.prices}
+              onChange={(prices) => state.setField("prices", prices)}
               errors={state.errors}
               taxRate={taxRate}
             />
-            {stock && <StockFields stock={stock} value={state.form.data.stock} onChange={(value) => state.form.setData("stock", value)} errors={state.errors} />}
+            {stock && <StockFields stock={stock} value={state.data.stock} onChange={(value) => state.setField("stock", value)} errors={state.errors} />}
           </>
         )}
 
@@ -204,13 +209,10 @@ function InventoryProductEdit({ stock, variants = [], warehouses = [], images, a
       </TabbedCard>
 
       <SaveBar
-        visible={state.form.isDirty}
-        processing={state.form.processing}
-        onSave={() => state.save(tab)}
-        onDiscard={() => {
-          state.form.reset()
-          state.form.clearErrors()
-        }}
+        visible={state.dirty}
+        processing={state.processing}
+        onSave={state.save}
+        onDiscard={state.reset}
       />
     </>
   )
@@ -231,6 +233,7 @@ function VariantsTable({
   priceGroup: string
   priceRange: string | null
 }) {
+  const navigate = useNavigate()
   const total = (pick: (level: VariantRow["levels"][string]) => number, warehouseId: number) =>
     variants.reduce((sum, variant) => sum + pick(variant.levels[String(warehouseId)]), 0)
   const available = variants.reduce((sum, variant) => sum + variant.available, 0)
@@ -263,7 +266,7 @@ function VariantsTable({
           </TableHeader>
           <TableBody>
             {variants.map((variant) => (
-              <TableRow key={variant.id} className="cursor-pointer" onClick={() => router.visit(`/inventory/variants/${variant.id}/edit`)}>
+              <TableRow key={variant.id} className="cursor-pointer" onClick={() => void navigate(`/inventory/variants/${variant.id}/edit`)}>
                 <TableCell className="pl-6">
                   <Link href={`/inventory/variants/${variant.id}/edit`} className="font-medium" onClick={(e) => e.stopPropagation()}>
                     {variant.name}

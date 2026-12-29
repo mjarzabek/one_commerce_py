@@ -1,7 +1,7 @@
 import { Head } from "@/components/head"
 import { withPageData } from "@/lib/page-data"
 import { Link } from "@/components/link"
-import { router } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { ChevronDownIcon, PlusIcon, ShirtIcon, TagIcon, Trash2Icon } from "lucide-react"
 import { useMemo } from "react"
 
@@ -54,6 +54,7 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
     filters,
   })
   const { visit, selection } = table
+  const action = useAction()
 
   // Stan zmienia się z listy w jednym magazynie: wybranym nad tabelą albo jedynym w katalogu.
   const stockWarehouse = view.warehouse_id ? warehouses.find((w) => w.id === view.warehouse_id) : warehouses.length === 1 ? warehouses[0] : undefined
@@ -69,7 +70,7 @@ function InventoryProducts({ products, pagination, filterSchema, filters, view, 
   const selectedCount = selection.count(total)
 
   const bulk = (operation: Record<string, string>) =>
-    router.post("/inventory/products/bulk", table.bulkParams(operation), { preserveScroll: true, onSuccess: () => selection.clear() })
+    void action.run("post", "/inventory/products/bulk", table.bulkParams(operation), { onSuccess: () => selection.clear() })
 
   return (
     <>

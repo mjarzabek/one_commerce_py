@@ -2,7 +2,7 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core"
 import { withPageData } from "@/lib/page-data"
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { Head } from "@/components/head"
-import { router } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useState } from "react"
 
@@ -41,6 +41,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
   const [order, setOrder] = useState(() => fields.map((field) => field.id))
   useEffect(() => setOrder(fields.map((field) => field.id)), [fields])
   const sensors = useSortableSensors()
+  const action = useAction()
   const byId = new Map(fields.map((field) => [field.id, field]))
   const sorted = order.flatMap((id) => byId.get(id) ?? [])
 
@@ -49,7 +50,7 @@ function OrdersSettingsFields({ fields, kinds }: Props) {
     const previous = order
     const next = arrayMove(order, order.indexOf(Number(active.id)), order.indexOf(Number(over.id)))
     setOrder(next)
-    router.patch(`${BASE}/reorder`, { ids: next }, { preserveScroll: true, preserveState: true, onError: () => setOrder(previous) })
+    void action.run("patch", `${BASE}/reorder`, { ids: next }, { onError: () => setOrder(previous) })
   }
 
   // Pola okna: typ (tylko przy dodawaniu) i wartości listy.

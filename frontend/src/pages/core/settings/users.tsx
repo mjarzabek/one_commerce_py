@@ -1,12 +1,12 @@
 import { Head } from "@/components/head"
 import { withPageData } from "@/lib/page-data"
-import { useForm } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useState, type ReactElement } from "react"
 
 import { FullBleed } from "@/components/full-bleed"
 import { ConfirmDelete } from "@/components/inventory/confirm-button"
-import { errorText, type FormErrors } from "@/components/inventory/types"
+import { errorText } from "@/components/inventory/types"
 import { StatusDot } from "@/components/orders/status-badge"
 import type { OrderStatus, StatusTree } from "@/components/orders/types"
 import { PageBar } from "@/components/page-bar"
@@ -220,20 +220,21 @@ function MemberDialog({
     all_statuses: member?.allowed_status_ids == null,
     allowed_status_ids: member?.allowed_status_ids ?? [],
   })
-  const form = useForm<MemberForm>(initial())
-  const errors = form.errors as FormErrors
+  const [data, setData] = useState(initial)
+  const { run, processing, errors, clearErrors } = useAction()
+  const setField = <K extends keyof MemberForm>(key: K, value: MemberForm[K]) => setData((current) => ({ ...current, [key]: value }))
 
   // Przy każdym otwarciu formularz startuje od aktualnych danych osoby.
   useEffect(() => {
     if (!open) return
-    form.setData(initial())
-    form.clearErrors()
+    setData(initial())
+    clearErrors()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    form.submit(method, action, { preserveScroll: true, preserveState: "errors", onSuccess: () => setOpen(false) })
+    void run(method, action, data, { onSuccess: () => setOpen(false) })
   }
 
   const text = (key: "name" | "email_address" | "password", label: string, props: React.ComponentProps<typeof Input> = {}) => (
@@ -241,8 +242,8 @@ function MemberDialog({
       <FieldLabel htmlFor={`member-${key}`}>{label}</FieldLabel>
       <Input
         id={`member-${key}`}
-        value={form.data[key]}
-        onChange={(e) => form.setData(key, e.target.value)}
+        value={data[key]}
+        onChange={(e) => setField(key, e.target.value)}
         aria-invalid={!!errorText(errors, key)}
         {...props}
       />
@@ -254,8 +255,8 @@ function MemberDialog({
   const statusCheckbox = (status: OrderStatus) => (
     <Label key={status.id} className="flex items-center gap-2 font-normal">
       <Checkbox
-        checked={form.data.allowed_status_ids.includes(status.id)}
-        onCheckedChange={(checked) => form.setData("allowed_status_ids", toggle(form.data.allowed_status_ids, status.id, checked))}
+        checked={data.allowed_status_ids.includes(status.id)}
+        onCheckedChange={(checked) => setField("allowed_status_ids", toggle(data.allowed_status_ids, status.id, checked))}
       />
       <StatusDot color={status.color} />
       {status.name}
@@ -286,16 +287,16 @@ function MemberDialog({
                 <Field data-invalid={!!errorText(errors, "allowed_sections")}>
                   <Label className="flex items-center justify-between">
                     Dostęp do wszystkich zakładek
-                    <Switch checked={form.data.all_sections} onCheckedChange={(checked) => form.setData("all_sections", checked)} />
+                    <Switch checked={data.all_sections} onCheckedChange={(checked) => setField("all_sections", checked)} />
                   </Label>
-                  {!form.data.all_sections && (
+                  {!data.all_sections && (
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       {sections.map((section) => (
                         <Label key={section.key} className="flex items-center gap-2 font-normal">
                           <Checkbox
-                            checked={form.data.allowed_sections.includes(section.key)}
+                            checked={data.allowed_sections.includes(section.key)}
                             onCheckedChange={(checked) =>
-                              form.setData("allowed_sections", toggle(form.data.allowed_sections, section.key, checked))
+                              setField("allowed_sections", toggle(data.allowed_sections, section.key, checked))
                             }
                           />
                           {section.label}
@@ -309,9 +310,9 @@ function MemberDialog({
                 <Field data-invalid={!!errorText(errors, "allowed_status_ids")}>
                   <Label className="flex items-center justify-between">
                     Wszystkie statusy zamówień
-                    <Switch checked={form.data.all_statuses} onCheckedChange={(checked) => form.setData("all_statuses", checked)} />
+                    <Switch checked={data.all_statuses} onCheckedChange={(checked) => setField("all_statuses", checked)} />
                   </Label>
-                  {!form.data.all_statuses && (
+                  {!data.all_statuses && (
                     <>
                       <FieldDescription>
                         Osoba widzi tylko zamówienia w zaznaczonych statusach i może przenosić je tylko do tych statusów.
@@ -332,8 +333,8 @@ function MemberDialog({
             )}
           </FieldGroup>
           <DialogFooter>
-            <Button type="submit" disabled={form.processing}>
-              {form.processing ? "Zapisywanie…" : submitLabel}
+            <Button type="submit" disabled={processing}>
+              {processing ? "Zapisywanie…" : submitLabel}
             </Button>
           </DialogFooter>
         </form>

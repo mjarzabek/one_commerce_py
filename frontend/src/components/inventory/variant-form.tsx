@@ -49,10 +49,10 @@ export function VariantPrices({ state, priceGroups, taxRates, inherited }: { sta
   return (
     <PricesPanel
       priceGroups={priceGroups}
-      value={state.form.data.prices}
-      onChange={(prices) => state.form.setData("prices", prices)}
+      value={state.data.prices}
+      onChange={(prices) => state.setField("prices", prices)}
       errors={state.errors}
-      taxRate={{ value: state.form.data.tax_rate, options: taxRates, onChange: (value) => state.form.setData("tax_rate", value), inherited: inherited.tax_rate }}
+      taxRate={{ value: state.data.tax_rate, options: taxRates, onChange: (value) => state.setField("tax_rate", value), inherited: inherited.tax_rate }}
     />
   )
 }

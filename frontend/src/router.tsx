@@ -26,7 +26,7 @@ import SettingsUsers from "@/pages/core/settings/users"
 import LiveIndex from "@/pages/live"
 import MultichannelIndex from "@/pages/multichannel"
 
-// Mapa ekranów (w Railsach: config/routes/*.rb + `render inertia: "…"` w kontrolerach).
+// Mapa ekranów.
 export const router = createBrowserRouter([
   {
     element: <AuthLayout />,

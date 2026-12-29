@@ -4,9 +4,8 @@ import { useLocation, useParams, type Params } from "react-router"
 
 import { api } from "@/lib/api"
 
-// Dane ekranu z API - w Railsach były to propsy, które kontroler przekazywał przez `render inertia: …, props: {…}`.
-// Klucz zapytania ["page", ścieżka] - po każdej akcji (useAction, router z @/lib/inertia) dane ekranów są pobierane
-// ponownie.
+// Dane ekranu z API.
+// Klucz zapytania ["page", ścieżka] - po każdej akcji (useAction) dane ekranów są pobierane ponownie.
 export function usePageData<T>(path: string, { keepPrevious = false } = {}) {
   return useQuery({
     queryKey: ["page", path],
@@ -21,7 +20,7 @@ type PagePath = string | ((params: Params, search: string) => string)
 
 type Options = {
   // Strona z formularzem: po każdym pobraniu danych (np. po zapisie) komponent montuje się od nowa,
-  // więc formularz startuje z wartości z serwera - jak po przekierowaniu w Inertii.
+  // więc formularz startuje z wartości z serwera.
   remount?: boolean
   // Lista: przy zmianie adresu (filtry, strona) zostają poprzednie dane, dopóki nie przyjdą nowe.
   keepPrevious?: boolean
@@ -31,7 +30,7 @@ type Options = {
 const PageFetchingContext = createContext(false)
 export const usePageFetching = () => useContext(PageFetchingContext)
 
-// Strona z Railsów zostaje komponentem, który dostaje propsy; to opakowanie dociąga je z API.
+// Strona to komponent, który dostaje dane w propsach; to opakowanie pobiera je z API.
 //   export default withPageData<Props>("/inventory/settings/catalogs", InventorySettingsCatalogs)
 //   export default withPageData<Props>((params) => `/inventory/products/${params.id}`, ProductEdit, { remount: true })
 export function withPageData<P extends object>(path: PagePath, Page: ComponentType<P>, options: Options = {}) {

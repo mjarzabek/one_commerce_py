@@ -1,4 +1,3 @@
-import { router } from "@/lib/inertia"
 import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, ImagePlusIcon, StarIcon, Trash2Icon } from "lucide-react"
 import { useRef, useState } from "react"
 
@@ -6,6 +5,7 @@ import { ConfirmDelete } from "@/components/inventory/confirm-button"
 import type { ProductImage } from "@/components/inventory/types"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useAction } from "@/lib/actions"
 import { cn } from "@/lib/utils"
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif"
@@ -16,16 +16,17 @@ const LIMIT = 16
 // (`inherited`, tylko podgląd) - zdjęciem głównym wariantu jest jego pierwsze własne zdjęcie albo zdjęcie produktu.
 export function ProductImagesCard({ productId, images, inherited }: { productId: number | null; images: ProductImage[]; inherited?: ProductImage[] }) {
   const input = useRef<HTMLInputElement>(null)
-  const [processing, setProcessing] = useState(false)
+  const { run, processing } = useAction()
   const [dragging, setDragging] = useState(false)
-  const options = { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => setProcessing(false) }
 
   const upload = (files: FileList | null) => {
     const list = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"))
     if (!productId || list.length === 0) return
-    router.post(`/inventory/products/${productId}/images`, { images: list }, { ...options, forceFormData: true })
+    const body = new FormData()
+    list.forEach((file) => body.append("images", file))
+    void run("post", `/inventory/products/${productId}/images`, body)
   }
-  const move = (image: ProductImage, position: number) => router.patch(`/inventory/images/${image.id}`, { position }, options)
+  const move = (image: ProductImage, position: number) => void run("patch", `/inventory/images/${image.id}`, { position })
 
   if (!productId) {
     return (

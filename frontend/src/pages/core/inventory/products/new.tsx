@@ -50,16 +50,16 @@ function InventoryProductNew(props: ProductFormProps) {
         )}
         {tab === "sales" && (
           <PricesPanel
-            priceGroups={priceGroupsForCatalog(props, state.form.data.catalog_id)}
-            value={state.form.data.prices}
-            onChange={(prices) => state.form.setData("prices", prices)}
+            priceGroups={priceGroupsForCatalog(props, state.data.catalog_id)}
+            value={state.data.prices}
+            onChange={(prices) => state.setField("prices", prices)}
             errors={state.errors}
-            taxRate={{ value: state.form.data.tax_rate, options: props.taxRates, onChange: (value) => state.form.setData("tax_rate", value) }}
+            taxRate={{ value: state.data.tax_rate, options: props.taxRates, onChange: (value) => state.setField("tax_rate", value) }}
           />
         )}
       </TabbedCard>
 
-      <SaveBar visible processing={state.form.processing} label="Dodaj produkt" onSave={() => state.save(tab)} />
+      <SaveBar visible processing={state.processing} label="Dodaj produkt" onSave={state.save} />
     </>
   )
 }

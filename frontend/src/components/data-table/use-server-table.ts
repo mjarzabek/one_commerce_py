@@ -1,5 +1,5 @@
-import { router } from "@/lib/inertia"
 import { useEffect, useRef, useState } from "react"
+import { useNavigate } from "react-router"
 
 import type { PaginationState } from "@/components/data-table/pagination"
 import { activeFilterCount, emptyFilterValues, type FilterSchema, type FilterValues } from "@/components/data-table/types"
@@ -31,6 +31,7 @@ type Options<V extends BaseView> = {
 // zaznaczenie (także „wszystkie pasujące”) i `loading` - czekamy na odpowiedź po zmianie (tabela przygasa).
 // Sposób wyświetlania (np. sortowanie, liczbę na stronę) zapamiętuje serwer.
 export function useServerTable<V extends BaseView>({ url, view, pagination, filterSchema = [], filters = {}, fetching }: Options<V>) {
+  const navigate = useNavigate()
   const [query, setQuery] = useState(view.q ?? "")
   const selection = useSelection()
   // Czekamy na dane po zmianie adresu (filtry, strona) - tabela przygasa (z opóźnieniem, szybkie odpowiedzi nie migają).
@@ -44,9 +45,9 @@ export function useServerTable<V extends BaseView>({ url, view, pagination, filt
   // `reset: false` - zostaje bieżąca strona i zaznaczenie (sortowanie, paginacja, zmiana kolumny ceny/stanu).
   const visit = (changes: Params, { reset = true } = {}) => {
     const values: Params = { ...listParams(), page: reset ? 1 : (pagination?.page ?? 1), ...changes }
-    const params = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && v != null)) as Record<string, string | number>
+    const params = Object.entries(values).flatMap(([key, value]) => (value === "" || value == null ? [] : [[key, String(value)]]))
     if (reset) selection.clear()
-    router.get(url, params, { preserveState: true, preserveScroll: true, replace: true })
+    void navigate(`${url}?${new URLSearchParams(params)}`, { replace: true })
   }
 
   // Wyszukiwanie w trakcie pisania (z opóźnieniem).

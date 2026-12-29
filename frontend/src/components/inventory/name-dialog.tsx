@@ -37,10 +37,10 @@ export function NameDialog({
   const [innerOpen, setInnerOpen] = useState(false)
   const open = controlledOpen ?? innerOpen
   const setOpen = (next: boolean) => (onOpenChange ? onOpenChange(next) : setInnerOpen(next))
-  // Stan formularza (Inertia: useForm) - wysyłany do API pod adresem `action` (np. /inventory/settings/catalogs).
+  // Stan formularza - wysyłany do API pod adresem `action` (np. /inventory/settings/catalogs).
   const [data, setFormData] = useState<Values>(initial)
   const action = useAction()
-  const errors = action.errors as FormErrors
+  const { errors } = action
   const setData = (key: string, value: Values[string]) => setFormData((current) => ({ ...current, [key]: value }))
 
   // Przy każdym otwarciu formularz startuje od wartości początkowych.

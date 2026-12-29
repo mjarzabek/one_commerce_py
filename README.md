@@ -33,16 +33,15 @@ Vite przekazuje `/api` i `/admin` do Django na :8000, więc oba serwery muszą d
 
 Najważniejsze pliki:
 
-| Plik | Rola | Odpowiednik w Railsach (Inertia) |
-|---|---|---|
-| `src/router.tsx` | mapa ekranów | `config/routes/*.rb` + `render inertia:` |
-| `src/lib/api.ts` | `api.get/post/...`, CSRF, błędy 422 | `router.post`, `useForm` |
-| `src/lib/session.ts` | `useShared()`, logowanie, wylogowanie | `usePage().props` (`inertia_share`) |
-| `src/lib/page-data.tsx` | `withPageData(path, Page)` - dane ekranu z API | propsy z `render inertia:` |
-| `src/lib/actions.ts` | `useAction()` - akcja + toast + odświeżenie danych | `router.patch`, `useForm`, flash `notice`/`alert` |
-| `src/components/guards.tsx` | dostęp: logowanie, moduły, zakładki | `require_authentication`, `requires_module`, `requires_section` |
-| `src/components/link.tsx`, `head.tsx` | `Link href`, `Head title` | `@inertiajs/react` |
-| `src/lib/inertia.ts` | `router` i `useForm` o API Inertii (mutacje przez API, `redirect` po sukcesie) | `@inertiajs/react` |
+| Plik | Rola |
+|---|---|
+| `src/router.tsx` | mapa ekranów |
+| `src/lib/api.ts` | `api.get/post/...`, CSRF, błędy 422 |
+| `src/lib/api-schema.d.ts` | typy z OpenAPI (generowane) |
+| `src/lib/session.ts` | `useShared()`, logowanie, wylogowanie |
+| `src/lib/page-data.tsx` | `withPageData(path, Page)` - dane ekranu z API |
+| `src/lib/actions.ts` | `useAction()` - akcja, toast, błędy pól, odświeżenie danych |
+| `src/components/guards.tsx` | dostęp: logowanie, moduły, zakładki |
 
 ## Testy i lint
 

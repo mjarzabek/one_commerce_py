@@ -17,7 +17,7 @@ type ConfirmProps = {
   // Żądanie do wysłania po potwierdzeniu albo własna akcja.
   method?: "post" | "delete"
   url?: string
-  // Ekran po sukcesie, np. lista po usunięciu produktu (Rails: `redirect_to` w kontrolerze).
+  // Ekran po sukcesie, np. lista po usunięciu produktu.
   redirectTo?: string
   onConfirm?: () => void
 }

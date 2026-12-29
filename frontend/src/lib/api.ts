@@ -1,4 +1,4 @@
-// Klient API Django Ninja. Zastępuje to, co w Railsach robiła Inertia (router.post, useForm itd.).
+// Klient API Django Ninja.
 //
 //   const product = await api.get<Product>("/inventory/products/1")
 //   await api.post("/auth/login", { email_address, password })

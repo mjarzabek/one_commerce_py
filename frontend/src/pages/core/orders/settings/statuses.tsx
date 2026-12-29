@@ -11,7 +11,7 @@ import {
 import { withPageData } from "@/lib/page-data"
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { Head } from "@/components/head"
-import { router } from "@/lib/inertia"
+import { useAction } from "@/lib/actions"
 import { FolderPlusIcon, PencilIcon, PlusIcon, StarIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
@@ -44,7 +44,6 @@ type DialogForm = {
 // Wartość „Bez grupy” w selekcie (Base UI Select nie przyjmuje pustej wartości) - wysyłana jako "".
 const NO_GROUP = "none"
 const BASE = "/orders/settings"
-const patch = (url: string, data: Record<string, string> = {}) => router.patch(url, data, { preserveScroll: true })
 
 function OrdersSettingsStatuses({ tree, colors }: Props) {
   // Pola okna statusu: grupa i kolor.
@@ -177,6 +176,7 @@ function StatusBoard({ tree, fields }: { tree: StatusTree; fields: (form: Dialog
   const [active, setActive] = useState<DragData | null>(null)
   const snapshot = useRef(layout)
   const sensors = useSortableSensors()
+  const action = useAction()
   useEffect(() => setLayout(toLayout(tree)), [tree])
 
   const groups = new Map(tree.groups.map((group) => [group.id, group]))
@@ -237,13 +237,14 @@ function StatusBoard({ tree, fields }: { tree: StatusTree; fields: (form: Dialog
     setLayout(next)
     if (JSON.stringify(next) === JSON.stringify(snapshot.current)) return
 
-    router.patch(
+    void action.run(
+      "patch",
       `${BASE}/statuses/reorder`,
       {
         groups: next.groups,
         sections: [NONE, ...next.groups.map(String)].map((key) => ({ status_group_id: key === NONE ? null : Number(key), statuses: next.sections[key] ?? [] })),
       },
-      { preserveScroll: true, preserveState: true, onError: () => setLayout(snapshot.current) },
+      { onError: () => setLayout(snapshot.current) },
     )
   }
 
@@ -407,6 +408,7 @@ function SortableStatus({ status, fields }: { status: OrderStatus; fields: (form
 function StatusActions({ status, fields }: { status: OrderStatus; fields: (form: DialogForm) => React.ReactNode }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
   const close = (open: boolean) => !open && setDialog(null)
+  const action = useAction()
   const count = status.count ?? 0
   const url = `${BASE}/statuses/${status.id}`
 
@@ -423,7 +425,7 @@ function StatusActions({ status, fields }: { status: OrderStatus; fields: (form:
             label: "Ustaw jako domyślny",
             icon: StarIcon,
             hidden: status.default,
-            onSelect: () => patch(`${url}/default`),
+            onSelect: () => void action.run("patch", `${url}/default`),
           },
           {
             label: "Usuń",
