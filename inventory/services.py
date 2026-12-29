@@ -147,7 +147,6 @@ def delete_warehouse(account, warehouse):
 
 
 def _clean_currency(currency):
-    currency = currency or "PLN"
     if currency not in PriceGroup.CURRENCIES:
         raise FormError({"currency": ["Nieobsługiwana waluta"]})
     return currency
@@ -164,9 +163,12 @@ def create_price_group(account, name, currency):
     return group
 
 
-def update_price_group(group, name, currency):
-    group.name = clean_name(name)
-    group.currency = _clean_currency(currency)
+def update_price_group(group, *, name=None, currency=None):
+    """Zmienia tylko podane pola."""
+    if name is not None:
+        group.name = clean_name(name)
+    if currency is not None:
+        group.currency = _clean_currency(currency)
     save_unique(group)
 
 

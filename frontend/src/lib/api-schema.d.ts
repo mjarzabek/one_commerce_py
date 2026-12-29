@@ -1419,7 +1419,7 @@ export interface components {
             /** Manufacturer */
             manufacturer?: string | null;
             /** Category Id */
-            category_id?: string | number | null;
+            category_id?: number | null;
             /** Description */
             description?: string | null;
             /** Description Extra 1 */

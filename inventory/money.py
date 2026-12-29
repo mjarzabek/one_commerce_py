@@ -3,15 +3,18 @@
 import re
 from decimal import Decimal
 
+from core.money import MAX_CENTS
+
 _MONEY = re.compile(r"\d+(\.\d{1,2})?")
 
 
 def parse_money(value):
-    """„199.99”, „1 299” → grosze (wpisany przecinek też przyjmujemy); None dla nieprawidłowej kwoty."""
+    """„199.99”, „1 299” → grosze (wpisany przecinek też przyjmujemy); None dla nieprawidłowej albo za dużej kwoty."""
     normalized = re.sub(r"\s", "", str(value or "")).replace(",", ".")
     if not _MONEY.fullmatch(normalized):
         return None
-    return int(Decimal(normalized) * 100)
+    cents = int(Decimal(normalized) * 100)
+    return cents if cents <= MAX_CENTS else None
 
 
 def format_money_input(cents):

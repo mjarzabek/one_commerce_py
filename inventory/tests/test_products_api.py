@@ -203,3 +203,62 @@ def test_image_type_comes_from_content(panel_client, setup, settings, tmp_path):
     disguised = SimpleUploadedFile("y.html", PNG + b"<script>", content_type="image/png")
     assert panel_client.post(url, {"images": [disguised]}).status_code == 200
     assert product.images.get().file.name.endswith("y.png")
+
+
+# --- Nieprawidłowe wartości: błąd pola (422) zamiast błędu serwera ---------------------------------
+
+TOO_BIG = "99999999999"
+
+
+@pytest.mark.parametrize(
+    ("card", "field"),
+    [
+        ({"category_id": "abc"}, "category_id"),
+        ({"category_id": TOO_BIG * 2}, "category_id"),
+        ({"tax_rate": "NaN"}, "tax_rate"),
+        ({"tax_rate": "Infinity"}, "tax_rate"),
+        ({"tax_rate": "101"}, "tax_rate"),
+        ({"weight_kg": TOO_BIG}, "weight_kg"),
+        ({"length_cm": TOO_BIG}, "length_cm"),
+    ],
+)
+def test_invalid_card_field(panel_client, setup, card, field):
+    response = create(panel_client, setup, **card)
+    assert response.status_code == 422
+    assert any(key.endswith(field) for key in response.json()["errors"])
+    assert not Product.objects.exists()
+
+
+def test_invalid_price_group_key(panel_client, setup):
+    assert create(panel_client, setup, price_inputs={"abc": "1"}).status_code == 422
+
+
+def test_too_big_price_and_stock(panel_client, setup):
+    group, warehouse = setup["group"], setup["warehouse"]
+    response = create(panel_client, setup, price_inputs={str(group.id): TOO_BIG})
+    assert set(response.json()["errors"]) == {f"prices.{group.id}"}
+
+    url = f"{BASE}/products/{create(panel_client, setup).json()['id']}"
+    response = send(panel_client, "patch", url, {"product": {}, "stock": {str(warehouse.id): TOO_BIG}})
+    assert set(response.json()["errors"]) == {f"stock.{warehouse.id}"}
+    response = send(panel_client, "patch", f"{url}/price", {"price_group_id": group.id, "price": TOO_BIG})
+    assert set(response.json()["errors"]) == {"price"}
+    response = send(panel_client, "patch", f"{url}/available", {"warehouse_id": warehouse.id, "available": TOO_BIG})
+    assert set(response.json()["errors"]) == {"available"}
+
+
+def test_price_and_history_are_saved_together(panel_client, setup, monkeypatch):
+    product = Product.objects.get(pk=create(panel_client, setup).json()["id"])
+
+    def fail(**kwargs):
+        raise RuntimeError
+
+    monkeypatch.setattr(PriceChange.objects, "create", fail)
+    with pytest.raises(RuntimeError):
+        send(
+            panel_client,
+            "patch",
+            f"{BASE}/products/{product.id}/price",
+            {"price_group_id": setup["group"].id, "price": "1"},
+        )
+    assert product.prices.get().amount_cents == 4990

@@ -29,7 +29,7 @@ class CardIn(Schema):
     sku: str | None = None
     ean: str | None = None
     manufacturer: str | None = None
-    category_id: Text = None
+    category_id: OptionalId = None
     description: str | None = None
     description_extra_1: str | None = None
     description_extra_2: str | None = None
@@ -40,7 +40,7 @@ class CardIn(Schema):
     width_cm: Text = None
     height_cm: Text = None
     weight_kg: Text = None
-    price_inputs: dict[str, Text] | None = None
+    price_inputs: dict[int, Text] | None = None
     parameters: list[ParameterIn] | None = None
     catalog_id: int | None = None
 

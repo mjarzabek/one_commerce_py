@@ -225,6 +225,17 @@ def test_price_groups(panel_client, account, setup):
     )
 
 
+def test_price_group_update_keeps_omitted_fields(panel_client, account, setup):
+    eu = services.create_price_group(account, "EU", "EUR")
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"name": "Europa"}).status_code == 200
+    eu.refresh_from_db()
+    assert (eu.name, eu.currency) == ("Europa", "EUR")
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"currency": "CZK"}).status_code == 200
+    eu.refresh_from_db()
+    assert (eu.name, eu.currency) == ("Europa", "CZK")
+    assert patch(panel_client, f"{BASE}/prices/{eu.id}", {"name": ""}).status_code == 422
+
+
 # --- Kategorie ----------------------------------------------------------------------------------
 
 

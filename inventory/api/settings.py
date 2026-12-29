@@ -203,7 +203,7 @@ def update_price_group(request, group_id: int, payload: PriceGroupUpdateIn):
     if payload.default:
         services.make_default(group)
         return message("Ustawiono domyślną grupę cenową.")
-    services.update_price_group(group, payload.name, payload.currency)
+    services.update_price_group(group, name=payload.name, currency=payload.currency)
     return message("Zapisano grupę cenową.")
 
 

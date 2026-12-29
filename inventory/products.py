@@ -37,6 +37,8 @@ from .money import parse_money
 
 INVALID_MONEY = "Nieprawidłowa kwota - wpisz np. 199.99"
 INVALID_STOCK = "Podaj stan (0 lub więcej)"
+MAX_STOCK = 1_000_000_000  # z zapasem na rezerwacje - kolumny ze stanem to IntegerField
+MAX_DIMENSION = 1_000_000_000  # mm albo g
 
 
 # --- Zapis karty --------------------------------------------------------------------------------
@@ -104,8 +106,7 @@ def _assign_card(product, card, errors):
     if "status" in card and card["status"] is not None:
         product.status = card["status"]
     if "category_id" in card:
-        value = card["category_id"]
-        product.category_id = int(value) if value not in (None, "") else None
+        product.category_id = card["category_id"]
     for field in DESCRIPTIONS:
         if field in card:
             value = card[field]
@@ -125,7 +126,7 @@ def _assign_card(product, card, errors):
                 errors[f"parameters.{index}.value"] = ["Podaj wartość parametru"]
 
     prices = card.get("price_inputs")
-    return None if prices is None else {int(gid): value for gid, value in prices.items()}
+    return None if prices is None else prices
 
 
 def _assign_tax_rate(product, raw, errors):
@@ -138,8 +139,9 @@ def _assign_tax_rate(product, raw, errors):
     except InvalidOperation:
         errors["tax_rate"] = ["Podaj stawkę VAT"]
         return
-    if not 0 <= value <= 100:
+    if not value.is_finite() or not 0 <= value <= 100:
         errors["tax_rate"] = ["Stawka VAT musi być w zakresie 0-100"]
+        return
     product.tax_rate = value
 
 
@@ -147,8 +149,8 @@ def _assign_dimension(product, input_name, column, factor, raw, errors):
     text = re.sub(r"\s", "", str(raw if raw is not None else "")).replace(",", ".")
     if not text:
         setattr(product, column, None)
-    elif re.fullmatch(r"\d+(\.\d+)?", text):
-        setattr(product, column, round(Decimal(text) * factor))
+    elif re.fullmatch(r"\d+(\.\d+)?", text) and (value := round(Decimal(text) * factor)) <= MAX_DIMENSION:
+        setattr(product, column, value)
     else:
         errors[input_name] = ["Podaj liczbę, np. 12,5"]
 
@@ -220,7 +222,7 @@ def _parent_has_stock(parent):
 
 def parse_on_hand(value):
     text = str(value if value is not None else "").strip()
-    if not re.fullmatch(r"\d+", text):
+    if not re.fullmatch(r"\d{1,10}", text) or int(text) > MAX_STOCK:
         return None
     return int(text)
 
@@ -247,6 +249,7 @@ def _apply_stock(account, product, inputs, user):
 # --- Ceny ---------------------------------------------------------------------------------------
 
 
+@transaction.atomic
 def set_price(product, price_group_id, amount_cents, *, user=None):
     """Ustawia cenę w grupie (None usuwa cenę). Każda zmiana trafia do historii cen."""
     price = Price.objects.filter(product=product, price_group_id=price_group_id).first()
